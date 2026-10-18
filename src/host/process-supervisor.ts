@@ -1,80 +1,106 @@
 import { spawn, type ChildProcess } from "node:child_process";
 
-type TrackedProcess = {
-  child: ChildProcess;
-  processGroup: boolean;
+/** The minimal process shape the supervisor can terminate: a child process or a PTY terminal. */
+export type SupervisedProcess = {
+  readonly pid: number | undefined;
+  /** Whether the process leads its own process group, so signals address its descendants too. */
+  readonly processGroup: boolean;
+  /** First signal of the termination ladder. Defaults to SIGTERM. */
+  readonly gracefulSignal?: NodeJS.Signals;
+  isRunning(): boolean;
+  /** Signals only the process itself; used when its group cannot be signalled. */
+  signal(signal: NodeJS.Signals): void;
+  /** Settles once the process has exited; never rejects. */
+  readonly exited: Promise<void>;
 };
 
-const SHUTDOWN_TERM_GRACE_MS = 1_000;
+const SHUTDOWN_GRACE_MS = 1_000;
 
 export class ProcessSupervisor {
-  private readonly tracked = new Map<ChildProcess, TrackedProcess>();
+  private readonly tracked = new Map<ChildProcess | SupervisedProcess, SupervisedProcess>();
   private closePromise: Promise<void> | undefined;
 
-  track(child: ChildProcess, options: { processGroup?: boolean } = {}): () => void {
-    const entry: TrackedProcess = {
-      child,
-      processGroup: options.processGroup ?? false,
-    };
+  track(process: ChildProcess | SupervisedProcess, options: { processGroup?: boolean } = {}): () => void {
+    const entry = adapt(process, options.processGroup ?? false);
 
     if (this.closePromise) {
       signalProcess(entry, "SIGKILL");
       throw new Error("Process supervisor is closing");
     }
 
-    this.tracked.set(child, entry);
+    this.tracked.set(process, entry);
     const cleanup = () => {
-      this.tracked.delete(child);
-      child.off("close", cleanup);
-      child.off("error", cleanup);
+      if (this.tracked.get(process) === entry) this.tracked.delete(process);
     };
-    child.once("close", cleanup);
-    child.once("error", cleanup);
+    void entry.exited.then(cleanup);
     return cleanup;
   }
 
-  terminate(child: ChildProcess): void {
-    signalProcess(this.tracked.get(child) ?? { child, processGroup: false }, "SIGKILL");
+  terminate(process: ChildProcess | SupervisedProcess): void {
+    signalProcess(this.tracked.get(process) ?? adapt(process, false), "SIGKILL");
+  }
+
+  /** Sends the graceful signal, waits up to `graceMs` for exit, then SIGKILLs the process group. */
+  async stop(process: ChildProcess | SupervisedProcess, graceMs: number): Promise<void> {
+    const entry = this.tracked.get(process) ?? adapt(process, false);
+    signalProcess(entry, entry.gracefulSignal ?? "SIGTERM");
+    await waitUntilStopped(entry, graceMs);
+    if (isEntryRunning(entry)) signalProcess(entry, "SIGKILL");
+    await Promise.race([entry.exited, waitUntilStopped(entry, SHUTDOWN_GRACE_MS)]);
   }
 
   close(): Promise<void> {
-    this.closePromise ??= this.closeTracked();
+    this.closePromise ??= this.stopTracked();
     return this.closePromise;
   }
 
-  private async closeTracked(): Promise<void> {
-    const entries = [...this.tracked.values()];
-    const waits = entries.map(({ child }) => waitForChild(child));
-
-    for (const entry of entries) signalProcess(entry, "SIGTERM");
-    await waitForEntriesOrTimeout(entries, SHUTDOWN_TERM_GRACE_MS);
-
-    for (const entry of entries) {
-      if (isEntryRunning(entry)) signalProcess(entry, "SIGKILL");
-    }
-    await Promise.all(waits);
-    await waitForEntriesOrTimeout(entries, SHUTDOWN_TERM_GRACE_MS);
+  private async stopTracked(): Promise<void> {
+    await Promise.all([...this.tracked.entries()].map(([process]) => this.stop(process, SHUTDOWN_GRACE_MS)));
     this.tracked.clear();
   }
 }
 
-function signalProcess({ child, processGroup }: TrackedProcess, signal: NodeJS.Signals): void {
-  const pid = child.pid;
+function isSupervised(process: ChildProcess | SupervisedProcess): process is SupervisedProcess {
+  return "exited" in process;
+}
+
+function adapt(process: ChildProcess | SupervisedProcess, processGroup: boolean): SupervisedProcess {
+  if (isSupervised(process)) return process;
+  const child = process;
+  return {
+    get pid() {
+      return child.pid;
+    },
+    processGroup,
+    isRunning: () => child.pid !== undefined && child.exitCode === null && child.signalCode === null,
+    signal(signal) {
+      try {
+        child.kill(signal);
+      } catch {
+        // The process may already have exited.
+      }
+    },
+    exited: waitForChild(child),
+  };
+}
+
+function signalProcess(entry: SupervisedProcess, signal: NodeJS.Signals): void {
+  const pid = entry.pid;
   if (!pid) {
-    child.kill(signal);
+    entry.signal(signal);
     return;
   }
 
-  if (processGroup && process.platform !== "win32") {
+  if (entry.processGroup && process.platform !== "win32") {
     try {
       process.kill(-pid, signal);
       return;
     } catch {
-      // Fall through to killing the direct child.
+      // Fall through to signalling the direct process.
     }
   }
 
-  if (processGroup && process.platform === "win32" && signal === "SIGKILL") {
+  if (entry.processGroup && process.platform === "win32" && signal === "SIGKILL") {
     try {
       spawn("taskkill", ["/F", "/T", "/PID", String(pid)], {
         stdio: "ignore",
@@ -83,26 +109,18 @@ function signalProcess({ child, processGroup }: TrackedProcess, signal: NodeJS.S
       }).unref();
       return;
     } catch {
-      // Fall through to killing the direct child.
+      // Fall through to signalling the direct process.
     }
   }
 
-  try {
-    child.kill(signal);
-  } catch {
-    // The process may already have exited.
-  }
+  entry.signal(signal);
 }
 
-function isRunning(child: ChildProcess): boolean {
-  return child.pid !== undefined && child.exitCode === null && child.signalCode === null;
-}
-
-function isEntryRunning(entry: TrackedProcess): boolean {
-  if (entry.processGroup && process.platform !== "win32" && entry.child.pid !== undefined) {
-    return processGroupExists(entry.child.pid);
+function isEntryRunning(entry: SupervisedProcess): boolean {
+  if (entry.processGroup && process.platform !== "win32" && entry.pid !== undefined) {
+    return processGroupExists(entry.pid);
   }
-  return isRunning(entry.child);
+  return entry.isRunning();
 }
 
 function processGroupExists(pid: number): boolean {
@@ -114,9 +132,9 @@ function processGroupExists(pid: number): boolean {
   }
 }
 
-async function waitForEntriesOrTimeout(entries: TrackedProcess[], timeoutMs: number): Promise<void> {
+async function waitUntilStopped(entry: SupervisedProcess, timeoutMs: number): Promise<void> {
   const deadline = Date.now() + timeoutMs;
-  while (entries.some(isEntryRunning) && Date.now() < deadline) {
+  while (isEntryRunning(entry) && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
