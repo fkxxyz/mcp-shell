@@ -11,17 +11,8 @@ import { runBash } from "./basic/bash.js";
 import { editTextFile } from "./basic/edit.js";
 import { readTextFile } from "./basic/read.js";
 import { writeTextFile } from "./basic/write.js";
+import { toolOutputSchema } from "./output-schema.js";
 import { shellIdSchema } from "./shell.js";
-
-const contentBlockSchema = z.object({
-  type: z.literal("text"),
-  text: z.string(),
-});
-const detailsSchema = z.record(z.string(), z.unknown()).nullable();
-export const basicOutputSchema = {
-  content: z.array(contentBlockSchema),
-  details: detailsSchema,
-};
 
 export function registerBasicTools(
   server: McpServer,
@@ -47,7 +38,7 @@ export function registerBasicTools(
       idempotentHint: true,
       openWorldHint: false,
     },
-    outputSchema: basicOutputSchema,
+    outputSchema: toolOutputSchema,
   }, async (input, extra) => invokeShellTool(invocations, recorder, shells, "read", input, async (shell) => {
     const result = await readTextFile(shell.cwd, input, extra.signal);
     return {
@@ -70,7 +61,7 @@ export function registerBasicTools(
       idempotentHint: true,
       openWorldHint: false,
     },
-    outputSchema: basicOutputSchema,
+    outputSchema: toolOutputSchema,
   }, async (input, extra) => invokeShellTool(invocations, recorder, shells, "write", input, async (shell) => {
     const result = await writeTextFile(shell.cwd, input, mutations, extra.signal);
     return {
@@ -96,7 +87,7 @@ export function registerBasicTools(
       idempotentHint: false,
       openWorldHint: false,
     },
-    outputSchema: basicOutputSchema,
+    outputSchema: toolOutputSchema,
   }, async (input, extra) => invokeShellTool(invocations, recorder, shells, "edit", input, async (shell) => {
     const result = await editTextFile(shell.cwd, input, mutations, extra.signal);
     return {
@@ -120,7 +111,7 @@ export function registerBasicTools(
       idempotentHint: false,
       openWorldHint: true,
     },
-    outputSchema: basicOutputSchema,
+    outputSchema: toolOutputSchema,
   }, async (input, extra) => invokeShellTool(invocations, recorder, shells, "bash", input, async (shell) => {
     const result = await runBash(shell.cwd, input, commandPath, processes, extra.signal);
     return {

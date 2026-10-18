@@ -91,8 +91,14 @@ export class TerminalManager {
     this.terminals.set(terminal.id, terminal);
     this.ensureSweep();
 
-    const result = await terminal.send({ timeout: params.timeout, signal: params.signal });
-    return { terminal, result };
+    try {
+      const result = await terminal.send({ timeout: params.timeout, signal: params.signal });
+      return { terminal, result };
+    } catch (error) {
+      // The caller never receives the ID, so nobody could ever address or close this terminal.
+      await this.closeTerminal(shellId, terminal.id).catch(() => {});
+      throw error;
+    }
   }
 
   /** Looks up a terminal owned by the given Shell. */

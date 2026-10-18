@@ -20,33 +20,34 @@ export class ProcessSupervisor {
   private readonly tracked = new Map<ChildProcess | SupervisedProcess, SupervisedProcess>();
   private closePromise: Promise<void> | undefined;
 
-  track(process: ChildProcess | SupervisedProcess, options: { processGroup?: boolean } = {}): () => void {
-    const entry = adapt(process, options.processGroup ?? false);
+  track(target: ChildProcess | SupervisedProcess, options: { processGroup?: boolean } = {}): () => void {
+    const entry = adapt(target, options.processGroup ?? false);
 
     if (this.closePromise) {
       signalProcess(entry, "SIGKILL");
       throw new Error("Process supervisor is closing");
     }
 
-    this.tracked.set(process, entry);
+    this.tracked.set(target, entry);
     const cleanup = () => {
-      if (this.tracked.get(process) === entry) this.tracked.delete(process);
+      if (this.tracked.get(target) === entry) this.tracked.delete(target);
     };
     void entry.exited.then(cleanup);
     return cleanup;
   }
 
-  terminate(process: ChildProcess | SupervisedProcess): void {
-    signalProcess(this.tracked.get(process) ?? adapt(process, false), "SIGKILL");
+  terminate(target: ChildProcess | SupervisedProcess): void {
+    signalProcess(this.tracked.get(target) ?? adapt(target, false), "SIGKILL");
   }
 
-  /** Sends the graceful signal, waits up to `graceMs` for exit, then SIGKILLs the process group. */
-  async stop(process: ChildProcess | SupervisedProcess, graceMs: number): Promise<void> {
-    const entry = this.tracked.get(process) ?? adapt(process, false);
+  /** Sends the graceful signal, waits up to `graceMs` for exit, then SIGKILLs the process group and waits again. */
+  async stop(target: ChildProcess | SupervisedProcess, graceMs: number): Promise<void> {
+    const entry = this.tracked.get(target) ?? adapt(target, false);
     signalProcess(entry, entry.gracefulSignal ?? "SIGTERM");
     await waitUntilStopped(entry, graceMs);
-    if (isEntryRunning(entry)) signalProcess(entry, "SIGKILL");
-    await Promise.race([entry.exited, waitUntilStopped(entry, SHUTDOWN_GRACE_MS)]);
+    if (!isEntryRunning(entry)) return;
+    signalProcess(entry, "SIGKILL");
+    await waitUntilStopped(entry, graceMs);
   }
 
   close(): Promise<void> {
@@ -55,18 +56,18 @@ export class ProcessSupervisor {
   }
 
   private async stopTracked(): Promise<void> {
-    await Promise.all([...this.tracked.entries()].map(([process]) => this.stop(process, SHUTDOWN_GRACE_MS)));
+    await Promise.all([...this.tracked.keys()].map((target) => this.stop(target, SHUTDOWN_GRACE_MS)));
     this.tracked.clear();
   }
 }
 
-function isSupervised(process: ChildProcess | SupervisedProcess): process is SupervisedProcess {
-  return "exited" in process;
+function isSupervised(target: ChildProcess | SupervisedProcess): target is SupervisedProcess {
+  return "exited" in target;
 }
 
-function adapt(process: ChildProcess | SupervisedProcess, processGroup: boolean): SupervisedProcess {
-  if (isSupervised(process)) return process;
-  const child = process;
+function adapt(target: ChildProcess | SupervisedProcess, processGroup: boolean): SupervisedProcess {
+  if (isSupervised(target)) return target;
+  const child = target;
   return {
     get pid() {
       return child.pid;

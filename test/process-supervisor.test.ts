@@ -101,3 +101,15 @@ test("stop terminates a tracked ChildProcess group with SIGTERM by default", {
   assert.throws(() => process.kill(-child.pid!, 0), /ESRCH/);
   await processes.close();
 });
+
+test("stop and close stay bounded when a process survives SIGKILL", async () => {
+  const processes = new ProcessSupervisor();
+  const immortal = fakeProcess({ gracefulSignal: "SIGHUP", exitOn: [] });
+  processes.track(immortal);
+
+  const startedAt = Date.now();
+  await processes.stop(immortal, 40);
+
+  assert.deepEqual(immortal.signals, ["SIGHUP", "SIGKILL"]);
+  assert.ok(Date.now() - startedAt < 1_000);
+});

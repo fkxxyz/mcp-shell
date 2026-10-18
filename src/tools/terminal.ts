@@ -4,9 +4,9 @@ import type { ToolCallRecorder } from "../observability/tool-call-recorder.js";
 import type { ShellStore } from "../shell-store.js";
 import type { Terminal, SendResult } from "../terminal/terminal.js";
 import type { TerminalManager } from "../terminal/terminal-manager.js";
-import { basicOutputSchema } from "./basic.js";
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, truncateTail } from "./basic/text-limit.js";
 import { invokeShellTool } from "./invoke.js";
+import { toolOutputSchema } from "./output-schema.js";
 import type { InvocationGate } from "./invocation-gate.js";
 import { shellIdSchema } from "./shell.js";
 
@@ -50,13 +50,13 @@ export function registerTerminalTools(
       "The command runs through /bin/bash -c in the Shell working directory with TERM=dumb and PAGER=cat. " +
       "Returns a terminal_id plus the banner and first prompt; continue with terminal_send. " +
       "Always call terminal_close when finished: a terminal that no terminal_send touches for idle_timeout seconds " +
-      "(default 1800) is stopped, and the number of terminals is limited. gdb needs `set pagination off` first. " +
+      "(server default, normally 1800) is stopped, and the number of terminals is limited. gdb needs `set pagination off` first. " +
       "Prefer SSH keys over typing passwords. " + SHARED_RESULT,
     inputSchema: {
       shell_id: shellIdSchema,
       command: z.string().describe("Command to run through /bin/bash -c, for example `gdb -q ./app`, `python3 -q`, or `ssh host`"),
       idle_timeout: z.number().finite().optional().describe(
-        "Seconds without any terminal_send before the terminal is stopped (default 1800; at most 86400 or the server default if larger)",
+        "Seconds without any terminal_send before the terminal is stopped (server default, normally 1800; at most 86400 or the server default if larger)",
       ),
       ...waitOptions,
     },
@@ -66,7 +66,7 @@ export function registerTerminalTools(
       idempotentHint: false,
       openWorldHint: true,
     },
-    outputSchema: basicOutputSchema,
+    outputSchema: toolOutputSchema,
   }, async (input, extra) => invokeShellTool(
     invocations,
     recorder,
@@ -108,7 +108,7 @@ export function registerTerminalTools(
       idempotentHint: false,
       openWorldHint: true,
     },
-    outputSchema: basicOutputSchema,
+    outputSchema: toolOutputSchema,
   }, async (input, extra) => invokeShellTool(
     invocations,
     recorder,
@@ -133,10 +133,10 @@ export function registerTerminalTools(
     annotations: {
       readOnlyHint: false,
       destructiveHint: true,
-      idempotentHint: true,
+      idempotentHint: false,
       openWorldHint: false,
     },
-    outputSchema: basicOutputSchema,
+    outputSchema: toolOutputSchema,
   }, async (input) => invokeShellTool(invocations, recorder, shells, "terminal_close", input, async (shell) => {
     const { terminal, ...result } = await terminals.closeTerminal(shell.id, input.terminal_id);
     return present(terminal, result, false);
@@ -155,7 +155,7 @@ export function registerTerminalTools(
       idempotentHint: true,
       openWorldHint: false,
     },
-    outputSchema: basicOutputSchema,
+    outputSchema: toolOutputSchema,
   }, async (input) => invokeShellTool(invocations, recorder, shells, "terminal_list", input, async (shell) => {
     const list = terminals.list(shell.id);
     const result = {

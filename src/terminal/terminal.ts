@@ -205,10 +205,11 @@ export class Terminal implements WaitSource {
       const carriedOver = this.transcript.cursor < sendStart;
       if (written !== undefined) this.pty.write(written);
 
-      const lastLine = input === undefined || params.secret ? "" : input.split("\n").at(-1)!;
+      // The last non-empty line: a trailing line break in the input must not hide the echo.
+      const echo = input === undefined || params.secret ? undefined : input.split("\n").filter(Boolean).at(-1);
       const outcome = await waitForPrompt(
         this,
-        { sendStart, sent: written !== undefined, echo: lastLine || undefined },
+        { sendStart, sent: written !== undefined, echo },
         { ...wait, signal: params.signal },
         this.clock,
       );

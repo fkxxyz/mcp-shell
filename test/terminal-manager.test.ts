@@ -343,3 +343,31 @@ test("password-like prompts at the transcript tail are detected", async () => {
   }
   await manager.closeTerminal(1, terminal.id);
 });
+
+test("an aborted start closes the terminal because the caller never learns its ID", async () => {
+  const { manager, ptys } = setup();
+  const controller = new AbortController();
+  const starting = manager.start(1, "/work", { command: "gdb", quiet_ms: 0, timeout: 5, signal: controller.signal });
+  controller.abort();
+
+  await assert.rejects(starting, /aborted/);
+  assert.deepEqual(ptys[0].kills, ["SIGHUP"]);
+  assert.equal(manager.list(1).length, 0);
+});
+
+test("a trailing line break in the input does not hide the echo from the prompt rule", async () => {
+  const { manager, ptys } = setup();
+  const { terminal } = await startShell(manager, ptys, 1, "python3 -q", ">>> ");
+
+  let done = false;
+  const sending = manager.send(1, terminal.id, { input: "x = 1\n", quiet_ms: 0, timeout: 1 }).then((value) => {
+    done = true;
+    return value;
+  });
+  ptys[0].emit("x = 1");
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(done, false, "the partial echo must not count as a prompt");
+  ptys[0].emit("\r\n\r\n>>> ");
+  assert.equal((await sending).result.status, "ready");
+  await manager.closeTerminal(1, terminal.id);
+});
