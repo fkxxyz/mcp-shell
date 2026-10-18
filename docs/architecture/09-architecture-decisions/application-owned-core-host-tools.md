@@ -89,7 +89,7 @@ FileMutationCoordinator serializes mcp-shell's structured mutations of the same 
 
 This is process-local coordination, not filesystem locking or containment. bash, another process, another mcp-shell instance, or any external editor can modify the same files independently.
 
-ProcessSupervisor tracks child processes whose lifetime is owned by tool execution. bash process groups and ImageMagick children used by read_image register with it. Individual abort/timeout paths terminate their own children; application shutdown terminates any remaining registered children before runtime close completes.
+ProcessSupervisor tracks child processes whose lifetime is owned by tool execution. bash process groups, ImageMagick children used by read_image, and interactive terminal processes register with it. Individual abort/timeout paths terminate their own children; application shutdown terminates any remaining registered children before runtime close completes. Terminals use `SIGHUP` as their graceful signal; see [Interactive Terminals](interactive-terminals.md).
 
 ## Rejected alternatives
 
@@ -126,4 +126,4 @@ Rejected because Shell roots define relative-path context, not authorization con
 
 ## Reassessment Triggers
 
-Reassess this decision if mcp-shell introduces remote host backends, interactive or PTY Shell sessions, cross-process mutation coordination, or another host-tool implementation whose semantics must intentionally remain interchangeable with the local one.
+Reassess this decision if mcp-shell introduces remote host backends, cross-process mutation coordination, or another host-tool implementation whose semantics must intentionally remain interchangeable with the local one. The trigger for interactive or PTY Shell sessions was reassessed in [Interactive Terminals](interactive-terminals.md), which adds terminals beside, not in place of, `bash`.

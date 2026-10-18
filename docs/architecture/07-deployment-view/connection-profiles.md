@@ -113,7 +113,7 @@ The process uses `~/.mcp-shell/` for configuration, token state, durable Shell s
 
 ## Lifecycle
 
-One process owns all MCP sessions. Restart terminates MCP sessions, while durable Shell state survives through `shells.db`. Remote OAuth token state survives through `state.json`; local mode does not initialize or require OAuth state for MCP access.
+One process owns all MCP sessions. Restart terminates MCP sessions and every interactive terminal, while durable Shell state survives through `shells.db`. Terminals are process-local and create no files. The terminal PTY backend is a prebuilt native addon delivered through an optional per-platform package; when it is absent, `terminal_*` tools are not registered and the server otherwise runs normally. Remote OAuth token state survives through `state.json`; local mode does not initialize or require OAuth state for MCP access.
 
 For user-level systemd deployment, `deploy/systemd/mcp-shell.service.in` is the repository authority for service-manager policy. `npm run service:install` renders the current Node executable and `dist/server/mcp-shell.js` into the user unit under `XDG_CONFIG_HOME/systemd/user` or `~/.config/systemd/user`, then performs `systemctl --user daemon-reload`. It never builds, enables, starts, or restarts the service. Replacing an existing unmanaged unit requires the explicit `--replace-existing` option.
 

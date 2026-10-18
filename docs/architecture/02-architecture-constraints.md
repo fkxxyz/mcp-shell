@@ -28,6 +28,7 @@ facets:
 - Tool implementations execute with the operating-system permissions of the mcp-shell process user.
 - File tools accept host paths, including absolute paths where the underlying tool supports them.
 - The `bash` tool can invoke arbitrary commands available to that user.
+- Interactive terminals (`terminal_start`) run arbitrary programs and accept arbitrary input as that user; they add no authority beyond `bash`.
 - Command wrappers and MCP tool annotations are guardrails and client hints, not a sandbox or privilege boundary.
 
 ## Transport and Exposure

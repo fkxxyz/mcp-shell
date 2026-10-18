@@ -67,6 +67,12 @@ MCP `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint` des
 
 Pinned wrappers are resource/ergonomic guardrails. Because user overrides intentionally take precedence and authorized callers can invoke shell commands directly, command wrappers must not be treated as a security sandbox.
 
+## Interactive Terminals
+
+`terminal_start` runs an arbitrary command with the same authority as `bash`; no new authority is introduced. A terminal's owning Shell is a consistency guard, not an authorization boundary: any caller admitted to `/mcp` can address any Shell. Terminals are visible only through the MCP tools; the read-only Web and API credentials cannot see or reach them.
+
+Terminal inputs are recorded in tool history. A call marked `secret`, or sent while the transcript tail shows a password prompt, is recorded with its input redacted; output is not scrubbed. Agents are directed to SSH keys instead of typed passwords.
+
 ## Skill Instruction Trust
 
 `~/.agents/skills` is an instruction source, not a filesystem confinement boundary. Skill discovery deliberately follows symlinks, including targets outside that directory, so any reachable valid `SKILL.md` is trusted as agent guidance. Operators must control the skill tree and its symlink targets accordingly. Cycle detection and physical-file deduplication protect traversal correctness, not instruction trust.

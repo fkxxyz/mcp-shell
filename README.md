@@ -8,6 +8,7 @@ It can serve a same-machine client over loopback without built-in OAuth, or a re
 
 - File operations: `read`, `write`, `edit`
 - Shell execution: `bash`
+- Interactive programs (gdb, ssh logins, REPLs): `terminal_start`, `terminal_send`, `terminal_close`, `terminal_list`
 - Structured patching: `apply_patch`
 - Image inspection: `read_image`
 - Global skill discovery and lazy loading: `create_shell` + `skill`
@@ -34,6 +35,20 @@ It can serve a same-machine client over loopback without built-in OAuth, or a re
 The Shell root is the base for relative paths, not a filesystem sandbox; absolute paths remain available to authorized callers.
 
 `read` streams text with a 2,000-line / 50 KiB return budget and uses `offset`/`limit` for continuation. `edit` performs unique exact-text replacement after newline normalization only and preserves BOM plus CRLF/LF style. `bash` runs Bash in the Shell working directory, reapplies the configured command-path policy, combines stdout/stderr as observed, and returns at most the most recent 2,000 lines / 50 KiB. Redirect large command output to a file when complete output is required.
+
+### Interactive terminals
+
+Use `bash` for any command that can run to completion on its own. Use a terminal only when a program needs input over several calls (a debugger, an `ssh` login, a REPL, an installer that asks questions).
+
+1. `terminal_start` runs a command through `/bin/bash -c` in the Shell root on a pseudo-terminal and returns the banner and first prompt with a `terminal_id`.
+2. `terminal_send` writes `input` (always followed by Enter) and/or `keys` (`Enter`, `Tab`, `Esc`, arrows, `C-c`, `C-d`, or a single character), then returns the new output. With neither, it only waits for or drains more output. `input: ""` presses Enter.
+3. `terminal_close` ends the terminal and returns what is left. `terminal_list` shows the Shell's terminals.
+
+Each call returns `status`: `ready` (the program appears to be waiting for input), `timeout` (still producing output or silent; call `terminal_send` with no input to continue), or `exited`. By default a prompt is any non-empty last line without a trailing newline after a short quiet period (`quiet_ms`, 50 ms), which also catches `Password:` and `(y/n)` questions. Pass `prompt` (a JavaScript regular expression for the end of the output; do not add `$`) for precision. Output that arrives late is delivered by the next call with `carried_over: true`.
+
+Terminals use `TERM=dumb`, 200 columns, and `PAGER=cat`. gdb should be started with pagination off. Input is limited to 4,000 bytes per call; put larger content in a file with `write` and load it with the program's own command. Prefer SSH keys over typed passwords; pass `secret: true` when a password must be sent so it is redacted in tool history.
+
+A terminal that no `terminal_send` touches for `idle_timeout` seconds (default `TERMINAL_IDLE_TIMEOUT`, 1800) is stopped; an expired or exited terminal stays readable for five minutes. At most `TERMINAL_MAX_COUNT` terminals exist (default 8). Terminals end when the server restarts. They require a PTY backend: `@lydell/node-pty` installs a prebuilt binary through an optional per-platform package, so do not install with `--omit=optional`; without it the terminal tools are simply not offered. Linux and macOS only.
 
 ## Security
 
@@ -119,6 +134,8 @@ TOOL_LOG_DIR=
 TOOL_LOG_MAX_CALLS=10000
 WEB_PASSWORD=
 OBSERVABILITY_TOKEN=
+TERMINAL_MAX_COUNT=8
+TERMINAL_IDLE_TIMEOUT=1800
 ```
 
 `TOOL_LOG_MAX_CALLS` bounds complete retained tool-call history. Each retained call keeps compact indexed metadata plus its compressed full payload; when the count is exceeded, the oldest complete calls retire by invocation start order. Latest completed Shell activity and client-session/Shell usage relationships are retained independently so activity status survives call-history eviction and restart. They share `history.db`; deleting that database or `TOOL_LOG_DIR` also deletes this activity state.
@@ -358,6 +375,8 @@ src/mcp/           MCP server and session handling
 src/upstream/      proxied upstream MCP servers
 src/shell*.ts      durable Shell state and bootstrap
 src/skills.ts      global skill discovery and loading
+src/terminal/      interactive terminal runtime (PTY backend, transcript, completion, lifecycle)
+src/host/          path resolution, mutation coordination, process supervision
 src/tools/         MCP tool implementations
 src/observability/ tool-call logging and live activity
 web/src/app/        React application composition and routing

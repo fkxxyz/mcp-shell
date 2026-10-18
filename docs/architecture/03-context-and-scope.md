@@ -88,7 +88,7 @@ When the same mcp-shell must retain application-layer OAuth for other network cl
 
 ## Authority Boundary
 
-An MCP session is not a sandbox. Once a trusted caller can invoke `bash`, `write`, `edit`, `apply_patch`, or rename operations, the effective authority is the process user's authority on the host.
+An MCP session is not a sandbox. Once a trusted caller can invoke `bash`, `terminal_start`, `write`, `edit`, `apply_patch`, or rename operations, the effective authority is the process user's authority on the host.
 
 ### Read-Only Observability
 

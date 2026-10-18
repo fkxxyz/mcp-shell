@@ -95,11 +95,13 @@ The projection tracks calls awaiting full history separately from host execution
 
 `src/tools/invoke.ts` is the shared invocation boundary for Shell-aware tools. It resolves `shell_id` through `ShellStore`, obtains the Shell root, and supplies that identity to `ToolCallRecorder` before invoking tool-specific behavior.
 
-Basic file/shell tools, patching, image inspection, and LSP tools do not independently reimplement Shell resolution plus activity recording.
+Basic file/shell tools, patching, image inspection, LSP tools, and terminal tools do not independently reimplement Shell resolution plus activity recording.
 
 Unknown `shell_id` failures remain observable calls: the requested ID is known while resolved `cwd` is absent.
 
 `create_shell` uses the general recorder rather than Shell-aware invocation. Its requested `cwd` is available while running; after success the completed call carries the created `shell_id`.
+
+Interactive terminals are observable only through their calls. A live terminal does not make its Shell active: activity still derives from running calls and the five-minute window after the latest call finishes. Terminal tool inputs are redacted by the tool adapter before they reach the recorder when they are secret.
 
 ## ObservabilityStore
 

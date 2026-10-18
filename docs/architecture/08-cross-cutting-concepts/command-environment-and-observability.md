@@ -35,7 +35,7 @@ The final command path is normalized to:
 <remaining inherited PATH>
 ```
 
-The same policy is re-applied when supported child processes are spawned so intervening environment rewriting cannot silently move the two pinned layers behind another directory.
+The same policy is re-applied when supported child processes are spawned so intervening environment rewriting cannot silently move the two pinned layers behind another directory. Interactive terminals receive this policy too, plus `TERM=dumb` and `PAGER=cat`; the search wrappers below therefore also apply inside terminals.
 
 Executable lookup is owned by `src/command-path.ts` as the shared command-resolution authority. Lookup consumes the exact child working directory and effective environment that execution will use. Bare commands are resolved in effective PATH order; explicit relative commands are resolved from the child working directory. Unix lookup requires an executable regular file, while Windows lookup follows the supported `PATHEXT` candidate rules.
 

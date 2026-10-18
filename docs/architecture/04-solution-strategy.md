@@ -50,7 +50,11 @@ Express, OAuth services, persisted authorization state, durable Shell state, MCP
 
 mcp-shell owns the semantics of `read`, `write`, `edit`, and `bash` instead of adapting a full coding-agent runtime. Node filesystem and child-process primitives implement the core behavior; the small direct `diff` dependency supplies edit diagnostics.
 
-Two narrow host control points cover cross-tool rules: `FileMutationCoordinator` serializes structured mutations of the same path across `write`, `edit`, `apply_patch`, and LSP rename, while `ProcessSupervisor` owns the lifecycle of tool-spawned processes such as Bash process groups and ImageMagick children. The governing decision and exact behavioral boundaries live in [Application-Owned Core Host Tools](09-architecture-decisions/application-owned-core-host-tools.md).
+Two narrow host control points cover cross-tool rules: `FileMutationCoordinator` serializes structured mutations of the same path across `write`, `edit`, `apply_patch`, and LSP rename, while `ProcessSupervisor` owns the lifecycle of tool-spawned processes such as Bash process groups, ImageMagick children, and interactive terminals. The governing decision and exact behavioral boundaries live in [Application-Owned Core Host Tools](09-architecture-decisions/application-owned-core-host-tools.md).
+
+## Interactive Terminals
+
+`bash` runs one command to completion. Programs that wait for input (debuggers, `ssh` logins, REPLs) run as terminals: process-local programs on a pseudo-terminal that agents drive across several calls with `terminal_start`, `terminal_send`, `terminal_close`, and `terminal_list`. Completion of each exchange is inferred from the output stream, not signaled, so the strategy favors a small tool surface, a generic default rule, and bounded lifetimes, count, and memory so that a forgotten terminal cannot accumulate. The runtime is `src/terminal/`, separate from its MCP adapter. See [Interactive Terminals](09-architecture-decisions/interactive-terminals.md).
 
 ## Durable Shell Execution Context
 

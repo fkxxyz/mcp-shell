@@ -40,14 +40,15 @@ Owns:
 - command-path construction;
 - validation of required server configuration;
 - parsing exact HTTPS OAuth resource aliases for remote mode;
-- optional `WEB_PASSWORD`, which enables the Basic-authenticated `/console/*` Web Console and is also accepted as a read-only API credential; and
-- optional `OBSERVABILITY_TOKEN`, which enables Bearer access to the remote `/api/v1/*` read-only Observability API without requiring the Web Console.
+- optional `WEB_PASSWORD`, which enables the Basic-authenticated `/console/*` Web Console and is also accepted as a read-only API credential;
+- optional `OBSERVABILITY_TOKEN`, which enables Bearer access to the remote `/api/v1/*` read-only Observability API without requiring the Web Console; and
+- optional `TERMINAL_MAX_COUNT` and `TERMINAL_IDLE_TIMEOUT`, which bound interactive terminals.
 
 `AppConfig` is mode-dependent: local mode carries the shared runtime configuration only, while remote mode additionally requires OAuth/public-base-url settings. Shell roots are runtime data created through `create_shell`, not server configuration.
 
 ## HTTP and Authorization (`src/http/`, `src/auth/`)
 
-`src/http/app.ts` composes Express middleware and protocol routers. A process-wide request admission gate is installed before body parsing so shutdown can reject every new route uniformly while admitted requests remain drainable. The application runtime owns shared runtime resources such as the `SkillCatalog` and `LSPServerManager`, creating one default instance of each per application runtime (or accepting injected instances for isolated composition such as tests) and passing those same instances through MCP session construction.
+`src/http/app.ts` composes Express middleware and protocol routers. A process-wide request admission gate is installed before body parsing so shutdown can reject every new route uniformly while admitted requests remain drainable. The application runtime owns shared runtime resources such as the `SkillCatalog`, `LSPServerManager`, and `TerminalManager`, creating one default instance of each per application runtime (or accepting injected instances for isolated composition such as tests) and passing those same instances through MCP session construction.
 
 `src/auth/` owns:
 
@@ -95,6 +96,7 @@ Tool registration is modular:
 - `basic.ts`: MCP registration for application-owned `read`, `write`, `edit`, and `bash` implementations under `src/tools/basic/`;
 - `apply-patch.ts`: structured patch application;
 - `read-image.ts`: image inspection;
+- `terminal.ts`: MCP registration and adapters for `terminal_start`, `terminal_send`, `terminal_close`, and `terminal_list`: schemas, tool descriptions, Shell-aware invocation, secret redaction for recorded input, and result formatting. Runtime behavior lives in `src/terminal/`;
 - `lsp.ts`: LSP server/config selection, reusable-client management, workspace-edit application, result formatting, and MCP registration for definition, reference, symbol, diagnostic, and rename operations.
 
 `src/lsp/connection.ts` owns the stdio child connection and JSON-RPC framing/request lifecycle. `src/lsp/client.ts` owns LSP initialization, advertised/server capabilities, document synchronization, feature requests, and diagnostic convergence. Normal successful progress follows observable protocol/process state rather than fixed readiness sleeps: optional feature calls follow server capabilities, pull diagnostics use `diagnosticProvider`, and push-only diagnostics wait for a matching current-document publication with a bounded failure deadline.
@@ -103,7 +105,20 @@ Shell-aware tools require `shell_id`, resolve it through `ShellStore`, and root 
 
 `src/tools/invocation-gate.ts` owns process-wide tool admission and active-invocation counting. `src/tools/invoke.ts` is the shared Shell-aware invocation boundary and enters that gate before Shell resolution or tool-call recording. `create_shell` and `skill`, which are not Shell-aware invocations, enter the same gate directly. Shutdown therefore has one tool-work boundary without making observability responsible for lifecycle correctness.
 
-`src/runtime/drain-gate.ts` provides the narrow close-admission-and-drain primitive shared by HTTP and tool lifecycle boundaries. `src/host/paths.ts` owns shared host-path resolution. `FileMutationCoordinator` provides process-local serialization for structured file mutations without claiming filesystem locking. `ProcessSupervisor` owns registered tool child processes; application shutdown gives active tools three seconds to finish naturally, then the supervisor sends process-group `SIGTERM`, waits one second, and escalates survivors to `SIGKILL`. `LSPServerManager` owns the reusable LSP-client pool and its idle lifecycle. LSP server selection prepares one launch specification from the detected workspace, server-specific environment, LSP supplemental paths, and application command policy; `LspClient` starts the already-resolved executable through the stdio connection and advances protocol state from actual responses/notifications. These resources are application-owned and shared across MCP sessions rather than process-global or session-local.
+`src/runtime/drain-gate.ts` provides the narrow close-admission-and-drain primitive shared by HTTP and tool lifecycle boundaries. `src/host/paths.ts` owns shared host-path resolution. `FileMutationCoordinator` provides process-local serialization for structured file mutations without claiming filesystem locking. `ProcessSupervisor` owns registered child processes. It tracks a minimal `SupervisedProcess` (pid, process-group flag, graceful signal, liveness, exit promise), which a plain `ChildProcess` satisfies through an adapter, and provides `stop(process, graceMs)`: graceful signal, bounded wait, then `SIGKILL` of the process group. Application shutdown gives active tools three seconds to finish naturally, then the supervisor applies `stop` to everything tracked, using one second of grace, with process-group `SIGTERM` for tool children and `SIGHUP` for terminals. `LSPServerManager` owns the reusable LSP-client pool and its idle lifecycle. LSP server selection prepares one launch specification from the detected workspace, server-specific environment, LSP supplemental paths, and application command policy; `LspClient` starts the already-resolved executable through the stdio connection and advances protocol state from actual responses/notifications. These resources are application-owned and shared across MCP sessions rather than process-global or session-local.
+
+## Interactive Terminals (`src/terminal/`)
+
+The runtime for long-lived interactive programs. It depends only on `src/host/` and `src/command-path.ts`; it never imports `tools/`, `mcp/`, or `observability/`. Behavior is defined in [Interactive Terminal Session](../06-runtime-view/interactive-terminal-session.md); rationale is in [Interactive Terminals](../09-architecture-decisions/interactive-terminals.md).
+
+- `pty.ts`: the four-member `PtyProcess` port (pid, byte-delivering data callback, exit callback, write, kill), the adapter over `@lydell/node-pty`, and the startup availability probe. It is the only module that imports the PTY backend.
+- `transcript.ts`: streaming UTF-8 decoding, ANSI cleaning, the bounded cleaned transcript with absolute offsets, and the delivery cursor. It has no timers.
+- `keys.ts`: the closed key-name table and conversion to bytes.
+- `prompt-wait.ts`: the completion rule, with an injectable clock so it can be tested deterministically.
+- `terminal.ts`: one terminal: its PTY, transcript, running/exited state, busy guard, input limit, and idle deadline.
+- `terminal-manager.ts`: the registry of terminals and exited records, Shell ownership, the count limit, the idle sweep and exited-record retention, process registration with `ProcessSupervisor`, and the closing state.
+
+The manager is created by `src/http/app.ts` with the application runtime. When the PTY backend cannot load, the manager reports itself unavailable and `terminal_*` tools are not registered; the rest of the server is unaffected.
 
 ## Upstream MCP Proxy (`src/upstream/`)
 
