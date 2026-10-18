@@ -8,6 +8,7 @@ import type { ProcessSupervisor } from "../host/process-supervisor.js";
 import type { ToolCallRecorder } from "../observability/tool-call-recorder.js";
 import type { ShellStore } from "../shell-store.js";
 import type { SkillCatalog } from "../skills.js";
+import type { TerminalManager } from "../terminal/terminal-manager.js";
 import type { InvocationGate } from "../tools/invocation-gate.js";
 import type { LSPServerManager } from "../tools/lsp.js";
 import type { UpstreamSet } from "../upstream/proxy.js";
@@ -30,6 +31,7 @@ export class McpSessionManager {
     private readonly mutations: FileMutationCoordinator,
     private readonly processes: ProcessSupervisor,
     private readonly lspManager: LSPServerManager,
+    private readonly terminals: TerminalManager,
     private readonly upstreams: UpstreamSet,
   ) {}
 
@@ -60,6 +62,7 @@ export class McpSessionManager {
       this.mutations,
       this.processes,
       this.lspManager,
+      this.terminals,
       this.upstreams,
     );
     transport = new StreamableHTTPServerTransport({

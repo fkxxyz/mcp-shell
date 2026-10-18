@@ -109,10 +109,13 @@ test("loadConfig accepts local mode without remote OAuth configuration", async (
       "OBSERVABILITY_TOKEN=monitor-secret",
       "TOOL_LOG_DIR=logs",
       "TOOL_LOG_MAX_CALLS=123",
+      "TERMINAL_MAX_COUNT=3",
+      "TERMINAL_IDLE_TIMEOUT=60",
       "",
     ].join("\n"), "utf8");
 
     const config = await loadConfig();
+    assert.deepEqual(config.terminal, { maxCount: 3, idleTimeoutSeconds: 60 });
     assert.equal(config.mode, "local");
     assert.equal(config.port, 4312);
     assert.equal(config.paths.shellsDbFile, join(configDir, "shells.db"));
@@ -122,6 +125,25 @@ test("loadConfig accepts local mode without remote OAuth configuration", async (
     assert.equal(config.toolLogs.maxCalls, 123);
     assert.equal("publicBaseUrl" in config, false);
     assert.equal("oauth" in config, false);
+  } finally {
+    for (const key of Object.keys(process.env)) delete process.env[key];
+    Object.assign(process.env, originalEnv);
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("terminal limits default to 8 terminals and a 1800 second idle timeout", async () => {
+  const originalEnv = { ...process.env };
+  const home = await mkdtemp(join(tmpdir(), "mcp-shell-config-test-"));
+  try {
+    process.env.HOME = home;
+    delete process.env.TERMINAL_MAX_COUNT;
+    delete process.env.TERMINAL_IDLE_TIMEOUT;
+    const configDir = join(home, ".mcp-shell");
+    await mkdir(configDir, { recursive: true });
+    await writeFile(join(configDir, "env"), "MODE=local\nTERMINAL_MAX_COUNT=0\n", "utf8");
+
+    assert.deepEqual((await loadConfig()).terminal, { maxCount: 8, idleTimeoutSeconds: 1_800 });
   } finally {
     for (const key of Object.keys(process.env)) delete process.env[key];
     Object.assign(process.env, originalEnv);

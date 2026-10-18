@@ -49,6 +49,7 @@ function makeLocalConfig(dir: string): LocalAppConfig {
       repoBinDir: join(dir, "repo-bin"),
     },
     upstreams: { timeoutMs: 60_000, upstreams: [] },
+    terminal: { maxCount: 8, idleTimeoutSeconds: 1_800 },
     toolLogs: {
       dir: join(dir, "tool-logs"),
       maxCalls: 100,

@@ -18,6 +18,7 @@ function makeLocalConfig(configDir: string): LocalAppConfig {
       repoBinDir: "/unused/repo-bin",
     },
     upstreams: { timeoutMs: 60_000, upstreams: [] },
+    terminal: { maxCount: 8, idleTimeoutSeconds: 1_800 },
     toolLogs: {
       dir: join(configDir, "tool-logs"),
       maxCalls: 10_000,
@@ -83,6 +84,7 @@ test("remote mode keeps all-interface binding and bearer-protected /mcp", async 
   const config: RemoteAppConfig = {
     ...base,
     upstreams: { timeoutMs: 60_000, upstreams: [] },
+    terminal: { maxCount: 8, idleTimeoutSeconds: 1_800 },
     toolLogs: {
       dir: join(dir, "tool-logs"),
       maxCalls: 10_000,
@@ -132,6 +134,7 @@ test("remote startup migrates legacy token state before admitting the configured
     ...base,
     oauth: { ...base.oauth, legacyClientId: base.oauth.clients[0]!.clientId },
     upstreams: { timeoutMs: 60_000, upstreams: [] },
+    terminal: { maxCount: 8, idleTimeoutSeconds: 1_800 },
     toolLogs: { dir: join(dir, "tool-logs"), maxCalls: 10_000 },
     paths: {
       ...base.paths,

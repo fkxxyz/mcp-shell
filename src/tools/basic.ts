@@ -18,7 +18,7 @@ const contentBlockSchema = z.object({
   text: z.string(),
 });
 const detailsSchema = z.record(z.string(), z.unknown()).nullable();
-const basicOutputSchema = {
+export const basicOutputSchema = {
   content: z.array(contentBlockSchema),
   details: detailsSchema,
 };

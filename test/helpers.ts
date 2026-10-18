@@ -15,6 +15,7 @@ export function makeConfig(overrides: Partial<RemoteAppConfig["oauth"]> = {}): R
       repoBinDir: "/unused/repo-bin",
     },
     upstreams: { timeoutMs: 60_000, upstreams: [] },
+    terminal: { maxCount: 8, idleTimeoutSeconds: 1_800 },
     toolLogs: {
       dir: "/unused/tool-logs",
       maxCalls: 10_000,

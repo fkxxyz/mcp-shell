@@ -248,6 +248,7 @@ test("createApp refuses to start when a proxied tool collides with a built-in to
       port: 0,
       commandPath: { userBinDir: join(configDir, "user-bin"), repoBinDir: join(configDir, "repo-bin") },
       upstreams: { timeoutMs: 500, upstreams: [{ name: "fake", url: upstream.url }] },
+      terminal: { maxCount: 8, idleTimeoutSeconds: 1_800 },
       toolLogs: { dir: join(configDir, "tool-logs"), maxCalls: 100 },
       paths: {
         configDir,

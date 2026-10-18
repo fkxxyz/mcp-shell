@@ -203,6 +203,7 @@ test("MCP skill supports project-specific shell_id and legacy global-only loadin
       repoBinDir: join(dir, "repo-bin"),
     },
     upstreams: { timeoutMs: 60_000, upstreams: [] },
+    terminal: { maxCount: 8, idleTimeoutSeconds: 1_800 },
     toolLogs: {
       dir: join(dir, "tool-logs"),
       maxCalls: 100,

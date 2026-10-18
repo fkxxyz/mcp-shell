@@ -1,0 +1,193 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { type TestContext } from "node:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { LocalAppConfig } from "../src/config.js";
+import { createApp } from "../src/http/app.js";
+import { ProcessSupervisor } from "../src/host/process-supervisor.js";
+import { TerminalManager } from "../src/terminal/terminal-manager.js";
+import { createFakeBackend, type FakePty } from "./fake-pty.js";
+
+const TERMINAL_TOOLS = ["terminal_start", "terminal_send", "terminal_close", "terminal_list"];
+
+type Fixture = { client: Client; baseUrl: string; shellId: number; ptys: FakePty[]; project: string };
+
+async function startFixture(t: TestContext, options: { backend?: boolean } = {}): Promise<Fixture> {
+  const dir = await mkdtemp(join(tmpdir(), "mcp-terminal-tools-"));
+  const project = join(dir, "project");
+  await mkdir(project);
+  const config: LocalAppConfig = {
+    mode: "local",
+    port: 0,
+    commandPath: { userBinDir: join(dir, "user-bin"), repoBinDir: join(dir, "repo-bin") },
+    upstreams: { timeoutMs: 60_000, upstreams: [] },
+    terminal: { maxCount: 8, idleTimeoutSeconds: 1_800 },
+    toolLogs: { dir: join(dir, "tool-logs"), maxCalls: 100 },
+    paths: {
+      configDir: dir, envFile: join(dir, "env"), shellEnvFile: null,
+      stateFile: join(dir, "state.json"), shellsDbFile: join(dir, "shells.db"),
+      userBinDir: join(dir, "user-bin"), repoBinDir: join(dir, "repo-bin"),
+    },
+  };
+  const { backend, ptys } = createFakeBackend();
+  const terminals = new TerminalManager({
+    backend: options.backend === false ? undefined : backend,
+    processes: new ProcessSupervisor(),
+    commandPath: config.commandPath,
+    maxCount: 8,
+    idleTimeoutSeconds: 1_800,
+  });
+  const runtime = await createApp(config, { terminals });
+  const server = await new Promise<Server>((resolve) => {
+    const listener = runtime.app.listen(0, "127.0.0.1", () => resolve(listener));
+  });
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const client = new Client({ name: "terminal-test", version: "1.0.0" });
+  await client.connect(new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`)));
+  t.after(async () => {
+    await client.close().catch(() => {});
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await runtime.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const created = await client.callTool({ name: "create_shell", arguments: { cwd: project } });
+  const shellId = Number((created.structuredContent as { shell_id?: unknown }).shell_id);
+  return { client, baseUrl, shellId, ptys, project };
+}
+
+type ToolResult = { isError?: boolean; content: Array<{ text: string }>; structuredContent?: { content: Array<{ text: string }>; details: Record<string, any> } };
+
+async function call(fixture: Fixture, name: string, args: Record<string, unknown>, emit?: string): Promise<ToolResult> {
+  const pending = fixture.client.callTool({ name, arguments: { shell_id: fixture.shellId, ...args } });
+  if (emit !== undefined) {
+    const pty = fixture.ptys.at(-1)!;
+    const before = pty.writes.length;
+    for (let i = 0; i < 200 && pty.writes.length === before && name === "terminal_send"; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    pty.emit(emit);
+  }
+  return await pending as ToolResult;
+}
+
+async function startedTerminal(fixture: Fixture, command = "gdb", banner = "(gdb) ") {
+  const pending = fixture.client.callTool({
+    name: "terminal_start",
+    arguments: { shell_id: fixture.shellId, command, quiet_ms: 0, timeout: 5 },
+  });
+  for (let i = 0; i < 400 && fixture.ptys.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  fixture.ptys.at(-1)!.emit(banner);
+  const result = await pending as ToolResult;
+  return { result, id: result.structuredContent!.details.terminal_id as string };
+}
+
+async function recordedCalls(fixture: Fixture, tool: string): Promise<Array<{ input: any }>> {
+  const list = await (await fetch(`${fixture.baseUrl}/api/v1/shells/${fixture.shellId}/calls`)).json() as { items: Array<{ id: string; tool: string }> };
+  const details = [];
+  for (const item of list.items.filter((entry) => entry.tool === tool)) {
+    details.push(await (await fetch(`${fixture.baseUrl}/api/v1/tool-calls/${item.id}`)).json());
+  }
+  return details;
+}
+
+test("the four terminal tools are registered when the PTY backend loads", async (t) => {
+  const { client } = await startFixture(t);
+  const names = (await client.listTools()).tools.map((tool) => tool.name);
+  for (const name of [...TERMINAL_TOOLS, "bash"]) assert.ok(names.includes(name), name);
+});
+
+test("terminal tools are not registered when the PTY backend is unavailable", async (t) => {
+  const { client } = await startFixture(t, { backend: false });
+  const names = (await client.listTools()).tools.map((tool) => tool.name);
+  for (const name of TERMINAL_TOOLS) assert.ok(!names.includes(name), name);
+  assert.ok(names.includes("bash"));
+});
+
+test("start, send, list, and close follow the documented result shape", async (t) => {
+  const fixture = await startFixture(t);
+  const { result, id } = await startedTerminal(fixture, "gdb -q", "GNU gdb\n(gdb) ");
+  assert.match(id, /^t_[a-z0-9]{6}$/);
+  assert.equal(result.content[0].text, "GNU gdb\n(gdb) ");
+  assert.equal(result.structuredContent!.details.status, "ready");
+  assert.equal(result.structuredContent!.details.carried_over, false);
+  assert.equal(result.structuredContent!.details.truncated, false);
+  assert.match(result.structuredContent!.details.idle_deadline, /^\d{4}-\d\d-\d\dT/);
+  assert.equal(fixture.ptys[0].options.cwd, fixture.project);
+
+  const sent = await call(fixture, "terminal_send", { terminal_id: id, input: "print 1", quiet_ms: 0, timeout: 5 }, "print 1\r\n$1 = 1\r\n(gdb) ");
+  assert.equal(sent.content[0].text, "print 1\n$1 = 1\n(gdb) ");
+  assert.equal(sent.structuredContent!.details.status, "ready");
+
+  const list = await call(fixture, "terminal_list", {});
+  assert.equal(list.structuredContent!.details.terminals.length, 1);
+  assert.equal(list.structuredContent!.details.terminals[0].terminal_id, id);
+  assert.equal(list.structuredContent!.details.terminals[0].status, "running");
+
+  const closed = await call(fixture, "terminal_close", { terminal_id: id });
+  assert.equal(closed.structuredContent!.details.status, "exited");
+  assert.equal(closed.structuredContent!.details.end_reason, "closed");
+  assert.equal(closed.structuredContent!.details.terminal_id, id);
+  assert.deepEqual(fixture.ptys[0].kills, ["SIGHUP"]);
+});
+
+test("errors carry the documented names and ownership is per Shell", async (t) => {
+  const fixture = await startFixture(t);
+  const { id } = await startedTerminal(fixture);
+
+  const unknown = await call(fixture, "terminal_send", { terminal_id: "t_nope00" });
+  assert.equal(unknown.isError, true);
+  assert.match(unknown.content[0].text, /terminal_not_found.*restart/);
+
+  const other = await fixture.client.callTool({ name: "create_shell", arguments: { cwd: fixture.project } });
+  const otherShell = Number((other.structuredContent as { shell_id: number }).shell_id);
+  const foreign = await fixture.client.callTool({ name: "terminal_send", arguments: { shell_id: otherShell, terminal_id: id } }) as ToolResult;
+  assert.equal(foreign.isError, true);
+  assert.match(foreign.content[0].text, /terminal_not_found/);
+
+  const tooLong = await call(fixture, "terminal_send", { terminal_id: id, input: "x".repeat(4_001) });
+  assert.equal(tooLong.isError, true);
+  assert.match(tooLong.content[0].text, /invalid_argument/);
+  assert.deepEqual(fixture.ptys[0].writes, []);
+
+  await call(fixture, "terminal_close", { terminal_id: id });
+});
+
+test("secret calls and password prompts are recorded as [redacted] while the real input is written", async (t) => {
+  const fixture = await startFixture(t);
+  const { id } = await startedTerminal(fixture, "ssh host", "host's password: ");
+
+  await call(fixture, "terminal_send", { terminal_id: id, input: "hunter2", quiet_ms: 0, timeout: 5 }, "\r\nWelcome\r\n$ ");
+  await call(fixture, "terminal_send", { terminal_id: id, input: "explicit-secret", secret: true, quiet_ms: 0, timeout: 5 }, "\r\n$ ");
+  await call(fixture, "terminal_send", { terminal_id: id, input: "echo plain", keys: ["Tab"], quiet_ms: 0, timeout: 5 }, "echo plain\r\nplain\r\n$ ");
+
+  assert.deepEqual(fixture.ptys[0].writes, ["hunter2\r", "explicit-secret\r", "echo plain\r\t"]);
+  const recorded = (await recordedCalls(fixture, "terminal_send")).map((call) => call.input).reverse();
+  assert.equal(recorded.length, 3);
+  assert.equal(recorded[0].input, "[redacted]");
+  assert.equal(recorded[1].input, "[redacted]");
+  assert.equal(recorded[2].input, "echo plain");
+  assert.deepEqual(recorded[2].keys, ["Tab"]);
+  assert.ok(!JSON.stringify(recorded).includes("hunter2"));
+  assert.ok(!JSON.stringify(recorded).includes("explicit-secret"));
+
+  await call(fixture, "terminal_close", { terminal_id: id });
+});
+
+test("long output is tail-truncated and reported as truncated", async (t) => {
+  const fixture = await startFixture(t);
+  const { id } = await startedTerminal(fixture, "cat", "$ ");
+  const lines = Array.from({ length: 2_500 }, (_, i) => `line ${i}`).join("\n");
+
+  const sent = await call(fixture, "terminal_send", { terminal_id: id, input: "go", quiet_ms: 0, timeout: 5 }, `go\n${lines}\n$ `);
+  assert.equal(sent.structuredContent!.details.truncated, true);
+  assert.match(sent.content[0].text, /line 2499\n\$ \n\n\[Output truncated/);
+  assert.ok(!sent.content[0].text.includes("line 100\n"));
+  await call(fixture, "terminal_close", { terminal_id: id });
+});

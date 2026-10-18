@@ -18,6 +18,8 @@ import { ToolCallRecorder } from "../observability/tool-call-recorder.js";
 import { ObservabilityStore } from "../observability/observability-store.js";
 import { ShellStore } from "../shell-store.js";
 import { SkillCatalog } from "../skills.js";
+import { loadPtyBackend } from "../terminal/pty.js";
+import { TerminalManager } from "../terminal/terminal-manager.js";
 import { DrainGate } from "../runtime/drain-gate.js";
 import { InvocationGate } from "../tools/invocation-gate.js";
 import { LSPServerManager } from "../tools/lsp.js";
@@ -42,6 +44,7 @@ const TOOL_SHUTDOWN_GRACE_MS = 3_000;
 export type AppDependencies = {
   skills?: SkillCatalog;
   lspManager?: LSPServerManager;
+  terminals?: TerminalManager;
   webRoot?: string;
 };
 
@@ -84,6 +87,13 @@ export async function createApp(config: AppConfig, dependencies: AppDependencies
   const mutations = new FileMutationCoordinator();
   const processes = new ProcessSupervisor();
   const lspManager = dependencies.lspManager ?? new LSPServerManager();
+  const terminals = dependencies.terminals ?? new TerminalManager({
+    backend: await loadPtyBackend(),
+    processes,
+    commandPath: config.commandPath,
+    maxCount: config.terminal.maxCount,
+    idleTimeoutSeconds: config.terminal.idleTimeoutSeconds,
+  });
   const upstreams = await UpstreamSet.connect(config.upstreams);
   try {
     // Conflicts are detected by registering every proxied tool on a server that already holds the native tools.
@@ -96,6 +106,7 @@ export async function createApp(config: AppConfig, dependencies: AppDependencies
       mutations,
       processes,
       lspManager,
+      terminals,
       upstreams,
     );
     await probe.close();
@@ -112,6 +123,7 @@ export async function createApp(config: AppConfig, dependencies: AppDependencies
     mutations,
     processes,
     lspManager,
+    terminals,
     upstreams,
   );
 
@@ -181,6 +193,7 @@ export async function createApp(config: AppConfig, dependencies: AppDependencies
       );
     }
 
+    terminals.close();
     await Promise.all([
       processes.close(),
       lspManager.close(),

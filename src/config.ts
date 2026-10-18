@@ -20,6 +20,10 @@ type BaseAppConfig = {
   webPassword?: string;
   observabilityToken?: string;
   upstreams: UpstreamConfig;
+  terminal: {
+    maxCount: number;
+    idleTimeoutSeconds: number;
+  };
   toolLogs: {
     dir: string;
     maxCalls: number;
@@ -98,6 +102,10 @@ export async function loadConfig(): Promise<AppConfig> {
     webPassword,
     observabilityToken,
     toolLogs: { dir: toolLogDir, maxCalls: toolLogMaxCalls },
+    terminal: {
+      maxCount: parsePositiveInteger(process.env.TERMINAL_MAX_COUNT, 8),
+      idleTimeoutSeconds: parsePositiveInteger(process.env.TERMINAL_IDLE_TIMEOUT, 1_800),
+    },
     paths: { configDir, envFile, shellEnvFile, stateFile, oauthClientsFile, upstreamsFile, shellsDbFile, userBinDir, repoBinDir },
   };
 
@@ -151,6 +159,9 @@ async function readServerEnvFile(configDir: string, envFile: string): Promise<En
       "WEB_PASSWORD=",
       "# Optional bearer token for the read-only /api/v1 observability API.",
       "OBSERVABILITY_TOKEN=",
+      "# Interactive terminals: maximum count (running plus retained exited) and default idle timeout in seconds.",
+      "TERMINAL_MAX_COUNT=8",
+      "TERMINAL_IDLE_TIMEOUT=1800",
       "# Optional upstream MCP servers (Streamable HTTP) are listed in ~/.mcp-shell/upstreams.yaml.",
       "# Optional shell file to source at startup for PATH and other user environment variables:",
       "SHELL_ENV_FILE=~/.shellenv",

@@ -5,6 +5,7 @@ import type { ProcessSupervisor } from "../host/process-supervisor.js";
 import type { ToolCallRecorder } from "../observability/tool-call-recorder.js";
 import type { ShellStore } from "../shell-store.js";
 import type { SkillCatalog } from "../skills.js";
+import type { TerminalManager } from "../terminal/terminal-manager.js";
 import type { InvocationGate } from "../tools/invocation-gate.js";
 import type { LSPServerManager } from "../tools/lsp.js";
 import { registerTools } from "../tools/index.js";
@@ -19,10 +20,11 @@ export function createMcpServer(
   mutations: FileMutationCoordinator,
   processes: ProcessSupervisor,
   lspManager: LSPServerManager,
+  terminals: TerminalManager,
   upstreams: UpstreamSet,
 ): McpServer {
   const server = new McpServer({ name: "mcp-shell", version: "0.1.0" });
-  registerTools(server, invocations, shells, recorder, commandPath, skills, mutations, processes, lspManager);
+  registerTools(server, invocations, shells, recorder, commandPath, skills, mutations, processes, lspManager, terminals);
   registerUpstreamTools(server, upstreams, invocations);
   return server;
 }

@@ -93,6 +93,7 @@ test("HTTP MCP client identity survives reconnect and process restart without me
     port: 0,
     commandPath: { userBinDir: join(dir, "user-bin"), repoBinDir: join(dir, "repo-bin") },
     upstreams: { timeoutMs: 60_000, upstreams: [] },
+    terminal: { maxCount: 8, idleTimeoutSeconds: 1_800 },
     toolLogs: { dir: join(dir, "tool-logs"), maxCalls: 100 },
     paths: {
       configDir: dir, envFile: join(dir, "env"), shellEnvFile: null,
