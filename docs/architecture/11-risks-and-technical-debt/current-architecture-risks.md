@@ -207,6 +207,7 @@ Control: clients must reinitialize MCP sessions after reconnect. Do not infer MC
 - **Evidence:** unrelated architecture changes—connection/resource identity, the Web Console boundary, and durable Tool History—have each produced large documentation synchronization sets even though each had a small number of governing rules. A later four-line `GET /` convenience redirect for the Web Console still required coordinated current-state edits in the Web Console ADR, system decomposition, README, and AGENTS guidance. The 2026-10-06 Activity input-preview change likewise required coordinated updates to the observability concept, Web Console runtime View, and this debt record to keep preview lifecycle and presentation ownership coherent. During the Tool History migration, the same storage/retention authority had to be reconciled manually across architecture, operator, and agent guidance before old `ToolLogStore/index.jsonl` claims disappeared.
 - **Additional evidence (2026-10-07):** promoting Observability API to a first-class surface required synchronized edits across README, AGENTS, goals, context, strategy, decomposition, runtime/deployment/access/observability Views, glossary, quality scenarios, and two related ADRs. Explicitly assigning the old Web Console ADR to UI concerns and the new Observability API ADR to transport/auth/compatibility reduced conflicting authority, but broad manual projection maintenance remains.
 - **Additional evidence (static OAuth client change):** README and architecture Views/decision records were updated while the project-root `AGENTS.md` still described one required OAuth client and environment-only credentials. That stale entry-point projection was corrected in the same follow-up, providing another instance of the synchronization mechanism rather than an outstanding stale claim.
+- **Additional evidence (interactive terminals):** defaults and limits (`TERMINAL_IDLE_TIMEOUT` 1800 seconds, `TERMINAL_MAX_COUNT` 8, the 4,000-byte input limit, the 24-hour `idle_timeout` bound, the termination grace periods) are restated across the contract View, ADR, README, tool descriptions, code constants, and tests. The tool description claimed a fixed 1800-second default although the server value is configurable, and the implementation had diverged from the contract View in several small details before a review reconciled them. Nothing mechanical detects such drift: `archdoc check` validates structure only.
 - **Cost mechanism:** documents with distinct audiences also repeat normative current-state facts. Synchronization therefore relies on maintainer recall and broad search rather than a clear authority/projection relationship, so change radius grows faster than the number of actual decisions.
 - **Reachable better state:** keep distinct Views where they provide local value, but make authority boundaries explicit: ADRs own decisions/rationale, cross-cutting concepts own enduring invariants, deployment/runtime Views own consequences in their dimensions, and README/AGENTS summarize or link rather than silently becoming competing semantic authorities.
 - **Governing constraint:** each long-lived architecture rule has one identifiable semantic authority; other maintained documents may project consequences for their audience without redefining the rule.
@@ -367,7 +368,7 @@ Control: keep each Shell row compact and use indexed point lookup by ID so runti
 - **Root cause:** a program's prompt is indistinguishable from other text, so readiness is inferred from the transcript tail plus a quiet interval; delivered output advances a cursor and is not re-readable.
 - **Primary cost dimension:** correctness of agent-visible results.
 - **Current cost:** a program that pauses mid-line longer than `quiet_ms` (for example a progress line without a newline) is returned early as `ready`, its remainder arriving in the next call as `carried_over`. A response lost in transit loses that output. Lone carriage returns are dropped, so progress bars arrive as concatenated text. Non-UTF-8 output yields replacement characters.
-- **Evidence:** prototypes against bash, Python, gdb, SQLite, and Node REPLs recognized prompts with the default rule; the early-return case and long-line echo mangling under `TERM=dumb` were reproduced.
+- **Evidence:** prototypes against bash, Python, gdb, SQLite, and Node REPLs recognized prompts with the default rule; the early-return case and long-line echo mangling under `TERM=dumb` were reproduced. Only bash and Python have regression tests; a later manual run against gdb also covered the mangled-echo fallback. An 8 MB output flood returned in about 0.9 seconds with a bounded transcript, with or without a locatable echo, so rescanning on each chunk is not a measured cost.
 - **Reachable better state:** per-program `prompt` and `quiet_ms` guidance in tool descriptions, optional carriage-return overwrite emulation, and re-reading of delivered output if lost responses prove common.
 - **Governing constraint:** a wrong readiness guess must never lose output; `carried_over` preserves that.
 - **Exit criteria:** reassess when a supported program class needs behavior the default rule and `prompt` cannot express.
@@ -378,11 +379,11 @@ Control: keep each Shell row compact and use indexed point lookup by ID so runti
 - **Root cause:** `SIGKILL` targets the leader's process group, while a shell with job control places background jobs in their own groups.
 - **Primary cost dimension:** reliability.
 - **Current cost:** a terminal that ignores `SIGHUP` and is killed after the grace period can leave background jobs running. The normal path (`SIGHUP`, which interactive bash forwards to its jobs) and a server crash (kernel hang-up of the PTY session) do not leak.
-- **Evidence:** a prototype showed `SIGTERM` ignored by interactive bash, `SIGHUP` ending the shell and its background job, and `SIGKILL` of only the leader leaving the job alive.
+- **Evidence:** a prototype showed `SIGTERM` ignored by interactive bash, `SIGHUP` ending the shell and its background job, and `SIGKILL` of only the leader leaving the job alive. A later experiment found the same gap without any escalation: after the shell exits on its own (for example the agent sends `exit`), a plain background job started under job control survives in its own process group, and a job that ignores `SIGHUP` (`nohup` semantics) survives even in the leader's group. Once the leader has exited, `terminal_close`, idle expiry, and shutdown have no process group to address. A plain job under `bash -c` without job control was hung up by the kernel and did not leak.
 - **Reachable better state:** on Linux, enumerate processes by session ID at the `SIGKILL` stage and kill them all.
 - **Governing constraint:** every application-owned child tree has one owner and one bounded termination policy.
 - **Exit criteria:** an escalated terminal leaves no descendant of its session.
-- **Priority:** low; it requires a program that defeats `SIGHUP`.
+- **Priority:** low; it requires either a program that defeats `SIGHUP` or a shell the agent exits while jobs still run. Leaving jobs behind after `exit` matches ordinary shell behavior, and an agent can `kill` them before exiting.
 
 ## Live Terminals Are Not Observable Through the API
 
@@ -393,3 +394,39 @@ Control: keep each Shell row compact and use indexed point lookup by ID so runti
 - **Governing constraint:** the API stays read-only; no mutation of terminals through it.
 - **Exit criteria:** an operator can list live terminals without MCP access.
 - **Priority:** low; idle timeout and the count limit bound the exposure.
+
+## Runtime Dependencies Are Passed Positionally Through Several Layers
+
+- **Root cause:** shared runtime resources (shell store, recorder, skills, mutation coordinator, process supervisor, LSP manager, terminal manager, upstream set) are threaded as separate positional parameters through `createApp`, `createMcpServer`, `McpSessionManager`, and `registerTools`, and `createApp` repeats the list for its startup probe and for the session manager.
+- **Primary cost dimension:** maintainability and change radius.
+- **Current cost:** each new runtime resource edits at least six source files and three long parameter lists; argument order is the only guard against swapping similarly typed resources.
+- **Evidence:** adding the terminal manager changed all four layers plus both argument lists in `createApp`; the LSP manager and upstream set previously did the same.
+- **Reachable better state:** one runtime dependency object created in `createApp` and passed to the MCP server and tool registration, so a new resource is added at its definition and its consumers.
+- **Governing constraint:** shared resources keep application-owned lifetime and a single construction site; the dependency object must not become a service locator that hides who uses what.
+- **Scope discovery:** `src/http/app.ts`, `src/mcp/session-manager.ts`, `src/mcp/server.ts`, `src/tools/index.ts`, every `register*Tool` signature, and tests that construct these classes directly.
+- **Exit criteria:** adding a resource touches its definition, its consumers, and one composition site.
+- **Priority:** low; the cost recurs once per new resource and the refactor is mechanical.
+
+## Test Support Has No Shared Fixtures or Written Conventions
+
+- **Root cause:** the test directory has no shared fixture layer for application configuration and no written conventions, so each file rebuilds its own scaffolding and new tests infer the style from neighbors.
+- **Primary cost dimension:** maintainability and verification lifecycle.
+- **Current cost:** a new configuration field required the same edit in nine test files, because only the remote-mode factory is shared. Small helpers (process liveness, polling, fake clocks) were re-implemented per file; some are now shared in `test/helpers.ts`, others are not. Behaviors such as busy, exited, close, and redaction are proved at fake-runtime, adapter, and real-PTY layers without a recorded decision about which proof is primary. Conventions a new test must follow (flat `test/*.test.ts` naming, non-test helper files, skipping when an optional backend is missing) are discoverable only by reading existing tests.
+- **Evidence:** the interactive terminal change touched every file that builds an `AppConfig` literal; its own tests initially duplicated polling and liveness helpers and contained fixed sleeps that were later replaced by observable conditions.
+- **Reachable better state:** a shared local-mode configuration factory, a short testing-conventions note reachable from the project entry point, and a stated primary proof per important invariant when a feature adds proof layers.
+- **Governing constraint:** keep distinct proofs for genuinely different boundaries (an adapter contract versus a real PTY); retire overlap only when another proof fully covers the risk.
+- **Scope discovery:** `test/helpers.ts`, every test building `LocalAppConfig` or `RemoteAppConfig`, fake clocks and fake processes, and the terminal proof layers.
+- **Exit criteria:** adding a configuration field edits one fixture; a new contributor can find the testing conventions from `AGENTS.md`.
+- **Priority:** low.
+
+## Numeric Configuration Silently Falls Back to Defaults
+
+- **Root cause:** `parsePositiveInteger` returns the default for any invalid value, whereas other settings such as `MODE` and `PUBLIC_BASE_URL` fail startup with a message.
+- **Primary cost dimension:** operability and diagnostics.
+- **Current cost:** a typo in `TOOL_LOG_MAX_CALLS`, `TERMINAL_MAX_COUNT`, or `TERMINAL_IDLE_TIMEOUT` is ignored without a log line, so the operator discovers the wrong limit only by observing behavior.
+- **Evidence:** the configuration test for terminal limits asserts that `TERMINAL_MAX_COUNT=0` yields 8.
+- **Reachable better state:** reject a non-empty invalid value at startup with the setting name and value, consistent with the other validated settings.
+- **Governing constraint:** an empty or absent value keeps the documented default; existing valid deployments are unaffected.
+- **Scope discovery:** every use of `parsePositiveInteger` in `src/config.ts` and the tests that depend on the fallback.
+- **Exit criteria:** invalid numeric settings fail startup with a clear message.
+- **Priority:** low; it changes startup behavior for deployments that currently carry an invalid value, so it should be announced.

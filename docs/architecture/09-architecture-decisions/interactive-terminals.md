@@ -67,7 +67,7 @@ The surface is deliberately small. There is no `cwd`, `env`, `cols`, or `rows` p
 The server cleans the output stream (ANSI sequences removed, line endings normalized, UTF-8 decoded as a stream) into a transcript, then reports a terminal as `ready` when the **tail** of the transcript matches the prompt pattern and no new output has arrived for `quiet_ms` (default 50 ms).
 
 - The prompt pattern is implicitly anchored at the end of the transcript, so callers never write `$`, and a prompt-like string in the middle of output cannot match.
-- The default pattern is `[^\n]`: the tail is a non-empty line without a trailing newline. In practice this recognizes shell, Python, gdb, SQLite, and Node prompts as well as `Password:` and `(y or [n])` questions, none of which a fixed pattern would cover. `prompt` is an optional refinement.
+- The default pattern is `[^\n]`: the tail is a non-empty line without a trailing newline. Prototypes recognized shell, Python, gdb, SQLite, and Node prompts as well as `Password:` and `(y or [n])` questions, none of which a fixed pattern would cover; only bash and Python have regression tests. `prompt` is an optional refinement.
 - An echo anchor keeps the echoed input from being mistaken for a prompt; when the echo cannot be located (for example when readline redraws a long line), a fallback rule applies.
 - Timeout is a status, not an error. Output that arrives after an early return or timeout is delivered by the next call and marked `carried_over`.
 
@@ -98,6 +98,8 @@ The backend is `@lydell/node-pty`, pinned to an exact version and isolated behin
 It ships prebuilt N-API binaries through per-platform optional packages and has no install scripts, so `npm ci`, `npm install --include=dev`, and `service:install` need no compiler toolchain, and a Node upgrade does not require a rebuild. The addon is loaded dynamically at startup. If it cannot load (installed with `--omit=optional`, unsupported platform, Windows), a single warning is logged, the `terminal_*` tools are not registered, and the rest of the server runs normally.
 
 Terminal tools are POSIX-only and use `/bin/bash`, as `bash` does.
+
+The backend is pinned to a prerelease, so an upgrade is a deliberate change validated by `test/terminal-pty.test.ts` and the terminal case in `test/shutdown-process.test.ts`. Both skip when the addon cannot load, so a skipped run proves nothing.
 
 ### Observability and secrets
 

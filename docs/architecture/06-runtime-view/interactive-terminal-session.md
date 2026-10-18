@@ -53,13 +53,13 @@ terminal_list ({ shell_id })
   - `secret: true` marks the call's input and keys as secret for recording.
 - `terminal_close` takes only the identifiers.
 
-Results use the shared `{content: [text], details}` shape. `content` is the cleaned output text.
+Results use the shared `{content: [text], details}` shape. `content` is the cleaned output text, or `(no output)` when there is none. Tail-truncated text ends with a footer line stating that earlier output was discarded.
 
 | `details` field | Applies to | Meaning |
 |---|---|---|
 | `terminal_id` | start, send, close | The terminal's identifier. |
 | `status` | start, send, close | `ready`, `timeout`, or `exited`. |
-| `exit_code`, `exit_signal` | when `exited` | Exit code, or the terminating signal name. |
+| `exit_code`, `exit_signal` | when `exited` | Exit code, or the terminating signal name when a signal ended the process (`exit_code` is then omitted here and `null` in `terminal_list`). |
 | `end_reason` | when `exited` | `process_exit`, `idle_timeout`, or `closed`. |
 | `carried_over` | start, send | The returned text begins with output that arrived before this call. |
 | `truncated` | start, send, close | The text was tail-truncated to 2,000 lines or 50 KiB, as for `bash`. |
@@ -75,7 +75,7 @@ Results use the shared `{content: [text], details}` shape. `content` is the clea
 |---|---|
 | `terminal_not_found` | Unknown ID, an ID owned by another Shell, or an ID from before a restart. The message mentions restarts. |
 | `terminal_busy` | Another `terminal_send` is waiting on the same terminal. The call fails immediately and writes nothing. |
-| `terminal_exited` | `input` or `keys` sent to an exited terminal. A pure read is allowed. |
+| `terminal_exited` | `input` or `keys` sent to an exited or stopping terminal. A pure read is allowed. |
 | `terminal_limit` | `terminal_start` at `TERMINAL_MAX_COUNT` with no exited record to evict. |
 | `invalid_argument` | Oversized `input`, unknown key, invalid `prompt` expression, non-positive or excessive `idle_timeout`. |
 
@@ -97,7 +97,7 @@ A call that sends input or only waits is governed by one rule.
 1. Validate arguments, then mark the terminal busy and record `sendStart`, the transcript end at this moment. If undelivered text exists before `sendStart`, the result will be `carried_over`.
 2. Write `input`, Enter, and `keys` as one write.
 3. Choose the **match floor**, the earliest offset a prompt may start at:
-   - If `input` has text and is not secret, find the first occurrence of its last line at or after `sendStart`. When found, the floor is the end of that echo. When not found (for example readline redraws a long line), the floor is `sendStart` and readiness additionally requires that a line break has appeared after `sendStart`, so a partial echo is not mistaken for a prompt.
+   - If `input` has text and is not secret, find the first occurrence of its last non-empty line at or after `sendStart`. When found, the floor is the end of that echo. When not found (for example readline redraws a long line), the floor is `sendStart` and readiness additionally requires that a line break has appeared after `sendStart`, so a partial echo is not mistaken for a prompt.
    - With an empty input, keys only, or a secret input, the floor is `sendStart`.
    - With nothing sent, the floor is the delivery cursor, so leftover undelivered text can satisfy the rule immediately.
 4. The terminal is **ready** when the last 512 characters at or after the floor match `(?:prompt)$` and no new output has arrived for `quiet_ms`. The default `prompt` is `[^\n]`: a non-empty last line with no trailing newline. A custom `prompt` is a JavaScript regular expression source; it does not need `$` and should not rely on `^`.
@@ -110,7 +110,7 @@ An exited terminal keeps its transcript, so the final output can still be read.
 
 ### Cancellation
 
-Aborting the request (`extra.signal`) stops only the wait. The input is already written, the cursor does not move, and the process is untouched; the text is delivered by the next call as `carried_over`.
+Aborting the request (`extra.signal`) stops only the wait. The input is already written, the cursor does not move, and the process is untouched; the text is delivered by the next call as `carried_over`. For `terminal_start` the caller never receives the ID, so an aborted start also closes the terminal it created.
 
 ## Lifecycle
 
@@ -122,8 +122,8 @@ exited  --terminal_close--> removed
 ```
 
 - **Start.** The manager rejects the call when the server is closing or the count limit is reached (evicting the oldest exited record first), spawns the PTY, registers the process with `ProcessSupervisor`, and creates the record.
-- **Idle.** `idle_deadline = last_activity_at + idle_timeout`. `last_activity_at` is set when a `terminal_send` begins and when it returns; a wait in progress is never idle. The program's own output is not activity. One unreferenced sweep timer checks deadlines every five seconds. Expiry stops the process through the termination ladder and keeps the record as `exited(idle_timeout)`.
-- **Close.** `terminal_close` stops the process, waits for exit within the ladder's bound, returns the remaining output, and removes the record. A `terminal_send` waiting at that moment returns `exited` with `end_reason: closed`.
+- **Idle.** `idle_deadline = last_activity_at + idle_timeout`. `last_activity_at` is set when a `terminal_send` begins and when it returns; a wait in progress is never idle. The program's own output is not activity. One unreferenced sweep timer, running only while any record exists, checks deadlines every five seconds. Expiry stops the process through the termination ladder and keeps the record as `exited(idle_timeout)`.
+- **Close.** `terminal_close` stops the process, waits for exit within the ladder's bound, returns the remaining output, and removes the record. A `terminal_send` waiting at that moment returns `exited` with `end_reason: closed`; the remaining output goes to exactly one of the two callers.
 - **Retention.** Exited records stay readable for five minutes and count toward `TERMINAL_MAX_COUNT` until removed.
 
 ### Termination ladder
