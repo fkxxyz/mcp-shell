@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { access, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -82,6 +82,44 @@ test("SIGTERM interrupts overdue tools, rejects new work, and exits cleanly", {
 
   await lateCall;
 });
+
+const ptyAvailable = await import("@lydell/node-pty").then(() => true, () => false);
+
+test("SIGTERM hangs up running terminals with their background jobs and interrupts a waiting terminal_send", {
+  skip: process.platform === "win32" || !ptyAvailable,
+}, async (t) => {
+  const fixture = await startProcessFixture(t);
+  const call = async (name: string, args: Record<string, unknown>) =>
+    fixture.client.callTool({ name, arguments: { shell_id: fixture.shellId, ...args } });
+
+  const started = await call("terminal_start", { command: "PS1='T> ' exec bash --norc --noprofile -i" });
+  const terminalId = (started.structuredContent as any).details.terminal_id as string;
+  await call("terminal_send", { terminal_id: terminalId, input: "sleep 300 & echo $! > job.pid" });
+  const listed = await call("terminal_list", {});
+  const shellPid = (listed.structuredContent as any).details.terminals[0].pid as number;
+  await waitForFile(join(fixture.project, "job.pid"), 3_000);
+  const jobPid = Number((await readFile(join(fixture.project, "job.pid"), "utf8")).trim());
+  assert.equal(isAlive(jobPid), true);
+
+  const waiting = call("terminal_send", { terminal_id: terminalId, input: "sleep 60", timeout: 120 });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.equal(fixture.child.kill("SIGTERM"), true);
+
+  const result = await waiting;
+  assert.equal(result.isError, true);
+  assert.match(toolText(result), /interrupted by server shutdown/);
+  await waitForExit(fixture.child, 8_000);
+  await waitUntil(() => !isAlive(shellPid) && !isAlive(jobPid) ? true : undefined, 3_000);
+});
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 type ProcessFixture = {
   child: ChildProcess;
