@@ -7,6 +7,7 @@ import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { isProcessAlive, waitUntil } from "./helpers.js";
 
 test("SIGTERM lets an active tool finish normally inside the three-second grace window", {
   skip: process.platform === "win32",
@@ -99,27 +100,22 @@ test("SIGTERM hangs up running terminals with their background jobs and interrup
   const shellPid = (listed.structuredContent as any).details.terminals[0].pid as number;
   await waitForFile(join(fixture.project, "job.pid"), 3_000);
   const jobPid = Number((await readFile(join(fixture.project, "job.pid"), "utf8")).trim());
-  assert.equal(isAlive(jobPid), true);
+  assert.equal(isProcessAlive(jobPid), true);
 
   const waiting = call("terminal_send", { terminal_id: terminalId, input: "sleep 60", timeout: 120 });
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  // Unread output appears once the program echoed the pending input, so the wait is in progress.
+  await waitUntil(async () => {
+    const list = await call("terminal_list", {});
+    return (list.structuredContent as any).details.terminals[0].unread_bytes > 0 ? true : undefined;
+  }, 3_000);
   assert.equal(fixture.child.kill("SIGTERM"), true);
 
   const result = await waiting;
   assert.equal(result.isError, true);
   assert.match(toolText(result), /interrupted by server shutdown/);
   await waitForExit(fixture.child, 8_000);
-  await waitUntil(() => !isAlive(shellPid) && !isAlive(jobPid) ? true : undefined, 3_000);
+  await waitUntil(() => !isProcessAlive(shellPid) && !isProcessAlive(jobPid) ? true : undefined, 3_000);
 });
-
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 type ProcessFixture = {
   child: ChildProcess;
@@ -212,16 +208,6 @@ async function exists(path: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-async function waitUntil<T>(probe: () => T | undefined | Promise<T | undefined>, timeoutMs: number): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const value = await probe();
-    if (value !== undefined) return value;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error(`Timed out after ${timeoutMs}ms`);
 }
 
 function waitForExit(child: ChildProcess, timeoutMs: number): Promise<void> {

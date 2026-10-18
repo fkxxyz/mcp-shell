@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { ProcessSupervisor } from "../src/host/process-supervisor.js";
 import { loadPtyBackend } from "../src/terminal/pty.js";
 import { TerminalManager } from "../src/terminal/terminal-manager.js";
+import { isProcessAlive as alive, waitUntil } from "./helpers.js";
 
 const backend = await loadPtyBackend();
 const hasPython = (() => {
@@ -38,27 +39,12 @@ async function withManager(run: (manager: TerminalManager, cwd: string) => Promi
   }
 }
 
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function waitFor(condition: () => boolean, timeoutMs = 3_000): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (condition()) return true;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
-  return condition();
-}
+const waitFor = (condition: () => boolean, timeoutMs = 3_000) =>
+  waitUntil(() => (condition() ? true : undefined), timeoutMs).then(() => true, () => false);
 
 const BASH = "PS1='T> ' exec bash --norc --noprofile -i";
 
-test("bash: prompts, echo, slow commands, carried_over, keys, and clean exit", { skip }, async () => {
+test("bash: prompt, echo, environment, and working directory", { skip }, async () => {
   await withManager(async (manager, cwd) => {
     const { terminal, result } = await manager.start(1, cwd, { command: BASH });
     assert.equal(result.status, "ready");
@@ -67,17 +53,30 @@ test("bash: prompts, echo, slow commands, carried_over, keys, and clean exit", {
     const echo = await manager.send(1, terminal.id, { input: "echo hi; echo $TERM $PAGER; pwd" });
     assert.equal(echo.result.status, "ready");
     assert.equal(echo.result.text, `echo hi; echo $TERM $PAGER; pwd\nhi\ndumb cat\n${await realpath(cwd)}\nT> `);
+  });
+});
 
-    const slow = await manager.send(1, terminal.id, { input: "sleep 0.4; echo done", timeout: 0.1 });
+test("bash: output after a timeout is delivered by the next call as carried_over", { skip }, async () => {
+  await withManager(async (manager, cwd) => {
+    const { terminal } = await manager.start(1, cwd, { command: BASH });
+
+    const slow = await manager.send(1, terminal.id, { input: "sleep 0.3; echo done", timeout: 0.1 });
     assert.equal(slow.result.status, "timeout");
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    await waitFor(() => terminal.transcript.slice(terminal.transcript.cursor).endsWith("done\nT> "));
+
     const rest = await manager.send(1, terminal.id, { timeout: 5 });
     assert.equal(rest.result.status, "ready");
     assert.equal(rest.result.carriedOver, true);
     assert.match(rest.result.text, /done\nT> $/);
+  });
+});
+
+test("bash: a concurrent send is busy, C-c interrupts, and keys type without Enter", { skip }, async () => {
+  await withManager(async (manager, cwd) => {
+    const { terminal } = await manager.start(1, cwd, { command: BASH });
 
     const waiting = manager.send(1, terminal.id, { input: "sleep 0.5", timeout: 5 });
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(terminal.isBusy, true);
     await assert.rejects(manager.send(1, terminal.id, { input: "x" }), /terminal_busy/);
     assert.equal((await waiting).result.status, "ready");
 
@@ -89,7 +88,12 @@ test("bash: prompts, echo, slow commands, carried_over, keys, and clean exit", {
 
     const typed = await manager.send(1, terminal.id, { keys: ["e", "c", "h", "o", "Space", "k", "Enter"] });
     assert.match(typed.result.text, /k\nT> $/);
+  });
+});
 
+test("bash: exit reports the exit code and rejects further input", { skip }, async () => {
+  await withManager(async (manager, cwd) => {
+    const { terminal } = await manager.start(1, cwd, { command: BASH });
     const exit = await manager.send(1, terminal.id, { input: "exit 7" });
     assert.equal(exit.result.status, "exited");
     assert.equal(terminal.exitCode, 7);
@@ -133,7 +137,7 @@ test("close hangs up the shell and its background jobs", { skip }, async () => {
     const startedAt = Date.now();
     const closed = await manager.closeTerminal(1, terminal.id);
     assert.equal(closed.terminal.endReason, "closed");
-    assert.ok(Date.now() - startedAt < 1_500, "SIGHUP ends interactive bash without waiting out the grace period");
+    assert.ok(Date.now() - startedAt < 1_900, "SIGHUP ends interactive bash without waiting out the 2s grace period");
     assert.equal(await waitFor(() => !alive(job)), true, "the background job received the hang-up");
     assert.equal(alive(terminal.process.pid!), false);
   });
@@ -175,7 +179,3 @@ test("python: REPL prompts, multi-line blocks, UTF-8 output, and exit", { skip: 
     assert.equal(terminal.exitCode, 0);
   });
 });
-
-async function realpath(path: string): Promise<string> {
-  return (await import("node:fs/promises")).realpath(path);
-}

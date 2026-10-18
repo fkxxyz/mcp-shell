@@ -12,6 +12,7 @@ import { createApp } from "../src/http/app.js";
 import { ProcessSupervisor } from "../src/host/process-supervisor.js";
 import { TerminalManager } from "../src/terminal/terminal-manager.js";
 import { createFakeBackend, type FakePty } from "./fake-pty.js";
+import { waitUntil } from "./helpers.js";
 
 const TERMINAL_TOOLS = ["terminal_start", "terminal_send", "terminal_close", "terminal_list"];
 
@@ -63,26 +64,28 @@ async function startFixture(t: TestContext, options: { backend?: boolean } = {})
 
 type ToolResult = { isError?: boolean; content: Array<{ text: string }>; structuredContent?: { content: Array<{ text: string }>; details: Record<string, any> } };
 
+/**
+ * Calls a tool. With `emit`, feeds the fake PTY once the call has written to it; the wait is subscribed
+ * synchronously with the spawn or write, so no further delay is needed.
+ */
 async function call(fixture: Fixture, name: string, args: Record<string, unknown>, emit?: string): Promise<ToolResult> {
+  const pty = fixture.ptys.at(-1);
+  const writesBefore = pty?.writes.length ?? 0;
   const pending = fixture.client.callTool({ name, arguments: { shell_id: fixture.shellId, ...args } });
   if (emit !== undefined) {
-    const pty = fixture.ptys.at(-1)!;
-    const before = pty.writes.length;
-    for (let i = 0; i < 200 && pty.writes.length === before && name === "terminal_send"; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    pty.emit(emit);
+    await waitUntil(() => (pty!.writes.length > writesBefore ? true : undefined), 3_000);
+    pty!.emit(emit);
   }
   return await pending as ToolResult;
 }
 
 async function startedTerminal(fixture: Fixture, command = "gdb", banner = "(gdb) ") {
+  const spawned = fixture.ptys.length;
   const pending = fixture.client.callTool({
     name: "terminal_start",
     arguments: { shell_id: fixture.shellId, command, quiet_ms: 0, timeout: 5 },
   });
-  for (let i = 0; i < 400 && fixture.ptys.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 5));
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await waitUntil(() => (fixture.ptys.length > spawned ? true : undefined), 3_000);
   fixture.ptys.at(-1)!.emit(banner);
   const result = await pending as ToolResult;
   return { result, id: result.structuredContent!.details.terminal_id as string };
