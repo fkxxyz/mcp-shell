@@ -4,6 +4,7 @@ import type { CommandPathPolicy } from "../../command-path.js";
 import { applyCommandPath } from "../../command-path.js";
 import type { ProcessSupervisor } from "../../host/process-supervisor.js";
 import type { BasicToolResult } from "./read.js";
+import { redundantCdTarget } from "./redundant-cd.js";
 import { BoundedTextTail, DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES } from "./text-limit.js";
 
 const MAX_TIMEOUT_MS = 2_147_483_647;
@@ -16,6 +17,12 @@ export async function runBash(
   signal?: AbortSignal,
 ): Promise<BasicToolResult> {
   if (signal?.aborted) throw new Error("Command aborted");
+  if (redundantCdTarget(input.command, cwd) !== null) {
+    throw new Error(
+      "Not executed — nothing ran. Commands already start in the Shell working directory, so never cd into it " +
+      "or into a directory below it; use relative paths instead.",
+    );
+  }
 
   const timeoutMs = resolveTimeoutMs(input.timeout);
   const executable = resolveBashExecutable();

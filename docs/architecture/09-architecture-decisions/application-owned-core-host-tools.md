@@ -81,6 +81,8 @@ stdout and stderr are combined in the order their chunks are observed by the Nod
 
 Timeout, request abort, and application shutdown terminate the managed command process group. On supported Unix hosts the executable is /bin/bash; the tool fails explicitly when the required Bash executable is unavailable rather than silently changing shell semantics.
 
+A command that begins with `cd` into the Shell cwd or a directory below it is rejected before any process starts. Commands already run there, so the absolute target is redundant; the rejection names that rule so callers switch to relative paths instead of retrying. Paths are compared by real path, so symlinked aliases of the cwd count as the same directory. Other `cd` targets are ordinary commands.
+
 ## Shared host control points
 
 Two application-owned mechanisms cover rules that cross tool boundaries.

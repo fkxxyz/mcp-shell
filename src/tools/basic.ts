@@ -98,7 +98,7 @@ export function registerBasicTools(
 
   server.registerTool("bash", {
     description:
-      "Execute a bash command in the Shell working directory. Returns combined stdout and stderr in observed arrival order. Output is truncated to the last 2000 lines or 50KB (whichever is hit first). Redirect output to a file when complete large output is required.",
+      "Execute a bash command in the Shell working directory. Commands already start there, so use relative paths and do not cd into that directory or below it. Returns combined stdout and stderr in observed arrival order. Output is truncated to the last 2000 lines or 50KB (whichever is hit first). Redirect output to a file when complete large output is required.",
     inputSchema: {
       shell_id: shellIdSchema,
       command: z.string().describe("Bash command to execute"),
