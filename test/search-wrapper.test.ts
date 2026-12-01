@@ -30,9 +30,9 @@ test("search wrapper terminates commands that exceed the 200ms budget", async ()
     assert.match(result.stderr, /partial-stderr/);
     assert.match(result.stderr, /MCP_SEARCH_TIMEOUT/);
     assert.match(result.stderr, /limit_ms=200/);
-    assert.match(result.stderr, /report that the available information is insufficient/);
-    assert.match(result.stderr, /rerun the command with --unsafe/);
-    assert.match(result.stderr, /rg --unsafe/);
+    assert.match(result.stderr, /Do not add --unsafe on your own/);
+    assert.match(result.stderr, /ask the user for permission/);
+    assert.match(result.stderr, /Rerun with --unsafe only after the user explicitly agrees/);
     assert.match(result.stderr, /reason=search_time_budget_exceeded/);
   } finally {
     await rm(dir, { recursive: true, force: true });

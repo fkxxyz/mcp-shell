@@ -67,4 +67,4 @@ It is intentionally not a general identity platform.
 
 ## Search Budget
 
-Repository wrappers for `rg`, `grep`, `find`, and `fd` impose a 200 ms wall-clock budget unless the caller deliberately supplies wrapper-only `--unsafe`, or `grep`/`rg` reads from a pipe.
+Repository wrappers for `rg`, `grep`, `find`, and `fd` impose a 200 ms wall-clock budget unless the caller deliberately supplies wrapper-only `--unsafe` after the user's explicit permission (see `AGENTS.md`), or `grep`/`rg` reads from a pipe.

@@ -82,21 +82,13 @@ command=$command_name
 limit_ms=200
 reason=search_time_budget_exceeded
 
-Search exceeded the 200ms resource budget and was terminated.
+Search exceeded the 200ms budget and was terminated.
 
-First, narrow the search scope if possible.
+Do not add --unsafe on your own. Broad disk scans wear the disk and shorten its life, and that damage cannot be undone.
 
-If a broad search is only needed because the required file location or context is unknown,
-report that the available information is insufficient instead of forcing a filesystem-wide search.
+Narrow the search first: search a specific directory that the task or the project's documents already point to.
 
-If a broad or slow search is genuinely required for the task, rerun the command with --unsafe.
-The wrapper accepts --unsafe anywhere in the arguments and removes it before invoking the real command.
-
-Examples:
-  rg --unsafe "pattern" /large/path
-  find /large/path --unsafe -name "*.json"
-  fd --unsafe "name" /large/path
-  grep --unsafe -R "pattern" /large/path
+If you still need a broad or whole-disk search, stop and ask the user for permission. State the path, the reason, and why a narrower search cannot answer the question. Rerun with --unsafe only after the user explicitly agrees.
 EOF
 fi
 

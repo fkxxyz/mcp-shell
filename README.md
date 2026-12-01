@@ -315,11 +315,7 @@ Tool history metadata is indexed in `history.db`; complete inputs, outputs, and 
 
 The bundled wrappers for `rg`, `grep`, `find`, and `fd` impose a short search timeout to prevent accidental expensive filesystem-wide scans.
 
-If a broad search is genuinely required, pass:
-
-```text
---unsafe
-```
+Never add `--unsafe` on your own initiative. Broad disk scans wear the disk and shorten its life. Ask the user for permission first, stating the path, the reason, and why a narrower search cannot answer the question. Use `--unsafe` only after explicit agreement.
 
 The wrapper consumes this flag and runs the underlying command without the search budget.
 
