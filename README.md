@@ -152,6 +152,8 @@ OAUTH_RESOURCE_ALIASES=https://tunnel.example.com/v1/mcp/example
 
 Aliases are equivalent names for the same protected MCP resource, not separate authorization domains. Only explicitly configured aliases are accepted, and the same resource policy is enforced during authorization, code exchange, refresh, and bearer validation. Alias entries must be HTTPS URLs without credentials or fragments.
 
+The `resource` indicator itself is optional. A request that omits it names `PUBLIC_BASE_URL`, and a grant may name different accepted identifiers at authorization, exchange, and refresh — AWS Quick, for example, sends the indicator only at token exchange, with the MCP endpoint URL. Configure every identifier a client will use, including the `/mcp` endpoint form, as an alias.
+
 The simplest tunnel deployment can still use `MODE=local` with no built-in OAuth. Use remote mode plus resource aliases when the tunneled endpoint must retain mcp-shell OAuth, such as when the same instance also serves other authenticated network clients.
 
 ### Upstream MCP servers (optional)

@@ -75,7 +75,7 @@ export function createOAuthRouter(config: RemoteAppConfig, oauth: OAuthService):
         code: String(req.body.code ?? ""),
         redirectUri: String(req.body.redirect_uri ?? ""),
         verifier: String(req.body.code_verifier ?? ""),
-        resource: String(req.body.resource ?? config.publicBaseUrl),
+        resource: String(req.body.resource ?? ""),
       });
       if (!pair) return res.status(400).json({ error: "invalid_grant" });
       return sendTokenPair(res, pair);
@@ -85,7 +85,7 @@ export function createOAuthRouter(config: RemoteAppConfig, oauth: OAuthService):
       const pair = oauth.refreshAccessToken(
         credentials.clientId,
         String(req.body.refresh_token ?? ""),
-        String(req.body.resource ?? config.publicBaseUrl),
+        String(req.body.resource ?? ""),
       );
       if (!pair) return res.status(400).json({ error: "invalid_grant" });
       return sendTokenPair(res, pair);

@@ -89,6 +89,45 @@ test("authorize GET validates parameters and renders escaped form values", async
   assert.deepEqual(await badResponse.json(), { error: "invalid_redirect_uri" });
 });
 
+test("authorization without a resource indicator defaults to the primary resource", async (t) => {
+  const ctx = await startAuthApp();
+  t.after(() => ctx.close());
+
+  const verifier = "no-resource-verifier";
+  const client = ctx.config.oauth.clients[0]!;
+  const redirectUri = client.redirectUris[0]!.value;
+  const authorizeResponse = await fetch(`${ctx.baseUrl}/authorize`, {
+    method: "POST",
+    redirect: "manual",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      response_type: "code",
+      client_id: client.clientId,
+      redirect_uri: redirectUri,
+      code_challenge: pkceChallenge(verifier),
+      code_challenge_method: "S256",
+      password: ctx.config.oauth.adminPassword,
+    }),
+  });
+  assert.equal(authorizeResponse.status, 302);
+  const code = new URL(authorizeResponse.headers.get("location")!).searchParams.get("code")!;
+
+  const tokenResponse = await fetch(`${ctx.baseUrl}/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      client_id: client.clientId,
+      client_secret: (client as { secret: string }).secret,
+      code,
+      redirect_uri: redirectUri,
+      code_verifier: verifier,
+      resource: `${ctx.config.publicBaseUrl}/mcp`,
+    }),
+  });
+  assert.equal(tokenResponse.status, 400, "an unconfigured identifier is still rejected");
+});
+
 test("token endpoint rejects invalid client credentials", async (t) => {
   const ctx = await startAuthApp();
   t.after(() => ctx.close());

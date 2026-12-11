@@ -40,7 +40,7 @@ export class OAuthService {
     if (!client) return { ok: false, status: 400, error: "invalid_client" };
     if (!this.isAllowedRedirectUri(client, input.redirectUri)) return { ok: false, status: 400, error: "invalid_redirect_uri" };
     if (!input.codeChallenge || input.codeChallengeMethod !== "S256") return { ok: false, status: 400, error: "invalid_pkce" };
-    if (!this.isAcceptedResource(input.resource)) return { ok: false, status: 400, error: "invalid_resource" };
+    if (!this.isAcceptedResource(this.resourceIdentifier(input.resource))) return { ok: false, status: 400, error: "invalid_resource" };
     return { ok: true };
   }
 
@@ -58,7 +58,7 @@ export class OAuthService {
       clientId: input.clientId,
       redirectUri: input.redirectUri,
       codeChallenge: input.codeChallenge,
-      resource: input.resource,
+      resource: this.resourceIdentifier(input.resource),
       expiresAt: Date.now() + CODE_TTL_MS,
     });
     return code;
@@ -89,7 +89,7 @@ export class OAuthService {
       record.clientId !== input.clientId ||
       !this.clients.has(input.clientId) ||
       input.redirectUri !== record.redirectUri ||
-      input.resource !== record.resource ||
+      !this.isAcceptedResource(this.resourceIdentifier(input.resource)) ||
       !this.isAcceptedResource(record.resource) ||
       !input.verifier ||
       pkceS256(input.verifier) !== record.codeChallenge
@@ -108,7 +108,7 @@ export class OAuthService {
       this.state.consumeRefreshToken(refreshToken);
       return null;
     }
-    if (record.resource !== resource) return null;
+    if (!this.isAcceptedResource(this.resourceIdentifier(resource))) return null;
 
     this.state.consumeRefreshToken(refreshToken);
     return this.issueTokenPair(record.clientId, record.resource);
@@ -144,6 +144,18 @@ export class OAuthService {
 
   private isAcceptedResource(resource: string): boolean {
     return this.acceptedResources.has(resource);
+  }
+
+  /**
+   * The resource indicator is optional on authorization and token requests
+   * (RFC 8707, and MCP clients such as AWS Quick send it only at token
+   * exchange). An absent indicator means this server's primary protected
+   * resource. Every accepted identifier names the same protected resource, so
+   * the identifier a client uses may change between authorization, exchange,
+   * and refresh without changing the grant.
+   */
+  private resourceIdentifier(resource: string): string {
+    return resource || this.config.publicBaseUrl;
   }
 
   private isAllowedRedirectUri(client: OAuthClient, uri: string): boolean {

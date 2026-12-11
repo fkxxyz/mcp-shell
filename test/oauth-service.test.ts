@@ -145,6 +145,45 @@ test("successful alias code exchange issues resource-bound tokens accepted by be
   assert.equal(oauth.validateAccessToken(refreshed.accessToken), true);
 });
 
+test("resource indicator is optional and accepted identifiers are interchangeable across a grant", async (t) => {
+  const { store, dir } = await makeStore();
+  t.after(async () => {
+    await store.persist();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const alias = "https://tunnel.example.test/v1/mcp/tunnel-1";
+  const oauth = new OAuthService(makeConfig({ resourceAliases: [alias] }), store);
+
+  // AWS Quick omits the indicator on the authorization request and sends it at
+  // token exchange; an absent indicator means the primary protected resource.
+  const params = { ...authorizeParams("optional-resource-verifier"), resource: "" };
+  assert.deepEqual(oauth.validateAuthorizeParams(params), { ok: true });
+
+  const code = oauth.issueAuthorizationCode(params);
+  const pair = oauth.exchangeAuthorizationCode({
+    clientId: params.clientId,
+    code,
+    redirectUri: params.redirectUri,
+    verifier: "optional-resource-verifier",
+    resource: alias,
+  });
+  assert.ok(pair, "an accepted alias may name the resource at token exchange");
+  assert.equal(store.getRefreshToken(pair.refreshToken)?.resource, "https://mcp.example.test");
+
+  const refreshed = oauth.refreshAccessToken(params.clientId, pair.refreshToken, alias);
+  assert.ok(refreshed, "refresh may name any accepted identifier");
+  assert.equal(oauth.validateAccessToken(refreshed.accessToken), true);
+
+  const rejected = oauth.issueAuthorizationCode({ ...params, resource: "" });
+  assert.equal(oauth.exchangeAuthorizationCode({
+    clientId: params.clientId,
+    code: rejected,
+    redirectUri: params.redirectUri,
+    verifier: "optional-resource-verifier",
+    resource: "https://other.example",
+  }), null);
+});
+
 test("resource alias removal blocks pending code exchange and existing refresh tokens", async (t) => {
   const { store, dir } = await makeStore();
   t.after(async () => {
