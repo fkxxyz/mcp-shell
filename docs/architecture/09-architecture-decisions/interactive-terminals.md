@@ -28,7 +28,7 @@ facets:
 
 ## Decision State
 
-Accepted and implemented on branch `feat/terminal`. Not yet merged to `master`.
+Accepted and implemented.
 
 ## Context
 
@@ -70,6 +70,7 @@ The server cleans the output stream (ANSI sequences removed, line endings normal
 - The default pattern is `[^\n]`: the tail is a non-empty line without a trailing newline. Prototypes recognized shell, Python, gdb, SQLite, and Node prompts as well as `Password:` and `(y or [n])` questions, none of which a fixed pattern would cover; only bash and Python have regression tests. `prompt` is an optional refinement.
 - An echo anchor keeps the echoed input from being mistaken for a prompt; when the echo cannot be located (for example when readline redraws a long line), a fallback rule applies.
 - Timeout is a status, not an error. Output that arrives after an early return or timeout is delivered by the next call and marked `carried_over`.
+- A timeout that waited explains itself: how long the call waited, which prompt was in use, where the output stopped, and at most one possibility the facts support, with consecutive timeouts accumulating. A bare "no prompt yet" made a model repeat the same call and wait again at full cost, and the most common cause is a prompt that does not match the end of the output. A zero-second wait is a poll and is neither explained nor counted.
 
 The terminal environment is `TERM=dumb` and `PAGER=cat` on top of the normal command-path policy, because `dumb` suppresses bracketed-paste and cursor sequences. Terminal size is fixed at 200 columns by 10,000 rows: programs such as gdb paginate by row count.
 
@@ -166,6 +167,7 @@ Rejected. Process-local lifetime matches MCP sessions, and a recovered terminal 
 - Agents gain interactive programs without a new authority model.
 - A terminal left open is bounded in time (idle timeout), count (`TERMINAL_MAX_COUNT`), and memory (transcript cap).
 - Prompt detection is heuristic. A program that stalls mid-line longer than `quiet_ms` is returned early as `ready`; the remainder arrives as `carried_over`. A precise `prompt` or larger `quiet_ms` is the remedy.
+- The timeout explanation reports what the terminal observed, not what the program is doing: `stalled` offers two readings and picks neither.
 - Delivered output is consumed: it cannot be re-read, and a response lost in transit loses that output.
 - `SIGKILL` stops only the leader's process group, so job-controlled background processes can survive that stage. The `SIGHUP` stage normally prevents it.
 - Lone carriage returns are dropped rather than emulated, so progress bars arrive as concatenated text.

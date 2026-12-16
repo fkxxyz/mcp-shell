@@ -4,6 +4,7 @@ import type { ToolCallRecorder } from "../observability/tool-call-recorder.js";
 import type { ShellStore } from "../shell-store.js";
 import type { Terminal, SendResult } from "../terminal/terminal.js";
 import type { TerminalManager } from "../terminal/terminal-manager.js";
+import type { TimeoutDiagnosis } from "../terminal/timeout-diagnosis.js";
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, truncateTail } from "./basic/text-limit.js";
 import { invokeShellTool } from "./invoke.js";
 import { toolOutputSchema } from "./output-schema.js";
@@ -25,16 +26,18 @@ const waitOptions = {
     "Milliseconds without new output required after the prompt matches (default 50). Raise it for programs that pause mid-line.",
   ),
   timeout: z.number().finite().min(0).max(120).optional().describe(
-    "Seconds to wait for the prompt (default 10). Keep it at 30 or less per call: on status timeout, call terminal_send " +
-    "with no input to keep reading. 0 returns immediately with what is already available.",
+    "Seconds to wait for the prompt (default 10). Keep it at 30 or less per call. Every wait that ends in a timeout " +
+    "costs its full length, so when the status is timeout, read its explanation and fix the cause (usually the prompt) " +
+    "instead of waiting longer. 0 returns immediately with what is already available.",
   ),
 };
 
 const SHARED_RESULT =
-  "Returns the new output and a status: ready (the program appears to wait for input), timeout (no prompt yet; call " +
-  "terminal_send with no input to continue), or exited. Output is delivered once and cannot be re-read; output that " +
-  "arrives after a call returns is delivered by the next call with carried_over set. Output is tail-truncated to " +
-  "2000 lines or 50KB.";
+  "Returns the new output and a status: ready (the program appears to wait for input), timeout, or exited. A timeout " +
+  "line says how long the call waited, which prompt was used and where the output stopped; read it before calling " +
+  "again, because a timeout is most often a prompt that does not match the end of the output, and repeating the same " +
+  "call only waits again. Output is delivered once and cannot be re-read; output that arrives after a call returns " +
+  "is delivered by the next call with carried_over set. Output is tail-truncated to 2000 lines or 50KB.";
 
 export function registerTerminalTools(
   server: McpServer,
@@ -186,10 +189,65 @@ function redactSend(terminals: TerminalManager, input: Record<string, unknown>):
   return redacted;
 }
 
+const MAX_SHOWN_LINE = 80;
+
+/** Seconds for a human: whole above ten, one decimal below, no trailing `.0`. */
+function formatSeconds(ms: number): string {
+  const seconds = ms / 1_000;
+  return seconds >= 10 ? String(Math.round(seconds)) : seconds.toFixed(1).replace(/\.0$/, "");
+}
+
+/** The line as a JSON string so trailing spaces show, keeping its end because that is where a prompt sits. */
+function quoteLine(line: string): string {
+  const shown = line.length > MAX_SHOWN_LINE ? `…${line.slice(-(MAX_SHOWN_LINE - 1))}` : line;
+  return JSON.stringify(shown);
+}
+
+/**
+ * What the model reads after a timeout: facts first (how long, which prompt, where the output stopped),
+ * then at most one possibility that those facts support. It never claims more than the terminal knows.
+ */
+export function describeTimeout(d: TimeoutDiagnosis): string {
+  const waited = `${formatSeconds(d.waitedMs)}s`;
+  const prompt = d.prompt.custom
+    ? `your prompt /${d.prompt.source}/`
+    : "the default prompt (a non-empty last line without a trailing newline)";
+  const stoppedAt = `Output stopped ${formatSeconds(d.silentMs)}s ago at the line ${quoteLine(d.lastLine)}`;
+  const keepReading = "Call terminal_send with no input to keep reading.";
+
+  let text: string;
+  switch (d.kind) {
+    case "prompt_mismatch":
+      text =
+        `timeout after ${waited}. ${stoppedAt}, which looks like a prompt but does not match ${prompt}. ` +
+        "Adjust the prompt so it matches that line, or omit it to use the default, then call terminal_send with no input.";
+      break;
+    case "no_output":
+      text =
+        `timeout after ${waited}, no output arrived, so there was nothing for the prompt to match. ` +
+        `The program may be busy or not waiting for input. ${keepReading}`;
+      break;
+    case "still_output":
+      text = `timeout after ${waited}; output was still arriving, so the program is busy. ${keepReading}`;
+      break;
+    case "stalled":
+      text =
+        `timeout after ${waited}. ${stoppedAt}, which does not match ${prompt}. ` +
+        "The program may be working silently, or waiting for input with a prompt that does not match; " +
+        `if it is waiting, set prompt to how its prompt ends. ${keepReading}`;
+      break;
+  }
+  if (d.streak >= 2) text += ` Consecutive timeout #${d.streak}, ${formatSeconds(d.totalWaitedMs)}s waited in total.`;
+  return text;
+}
+
 function present(terminal: Terminal, result: SendResult, includeCarriedOver = true) {
   const { text, truncated } = truncateTail(result.text);
   const footer = `[Output truncated to the last ${DEFAULT_MAX_LINES} lines / ${DEFAULT_MAX_BYTES / 1024} KiB; earlier output was discarded.]`;
   const shown = truncated ? `${text}\n\n${footer}` : text;
+  // The explanation is the last thing the model reads, so an action it suggests is not buried under output.
+  const explanation = result.diagnosis ? describeTimeout(result.diagnosis) : undefined;
+  const body = explanation ? (shown ? `${shown}\n\n${explanation}` : explanation) : shown;
 
   const details: Record<string, unknown> = {
     terminal_id: terminal.id,
@@ -202,9 +260,22 @@ function present(terminal: Terminal, result: SendResult, includeCarriedOver = tr
   } else {
     details.idle_deadline = new Date(terminal.idleDeadline).toISOString();
   }
+  if (result.diagnosis) {
+    const d = result.diagnosis;
+    details.timeout_diagnosis = {
+      kind: d.kind,
+      waited_ms: d.waitedMs,
+      silent_ms: d.silentMs,
+      last_line: d.lastLine,
+      prompt: d.prompt.source,
+      custom_prompt: d.prompt.custom,
+      consecutive_timeouts: d.streak,
+      total_waited_ms: d.totalWaitedMs,
+    };
+  }
   if (includeCarriedOver) details.carried_over = result.carriedOver;
   details.truncated = truncated;
 
-  const content = [{ type: "text" as const, text: shown || "(no output)" }];
+  const content = [{ type: "text" as const, text: body || "(no output)" }];
   return { content, structuredContent: { content, details } };
 }

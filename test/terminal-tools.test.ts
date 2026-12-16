@@ -194,3 +194,30 @@ test("long output is tail-truncated and reported as truncated", async (t) => {
   assert.ok(!sent.content[0].text.includes("line 100\n"));
   await call(fixture, "terminal_close", { terminal_id: id });
 });
+
+test("a timeout explains itself in the text the model reads and in details", async (t) => {
+  const fixture = await startFixture(t);
+  const { id } = await startedTerminal(fixture, "gdb -q", "banner\n(gdb) ");
+
+  const timedOut = await call(
+    fixture,
+    "terminal_send",
+    { terminal_id: id, input: "run", prompt: "\\(gdb\\)> ", quiet_ms: 0, timeout: 0.05 },
+    "run\r\nstill working\r\n",
+  );
+
+  const text = timedOut.content[0].text;
+  const details = timedOut.structuredContent!.details;
+  assert.equal(details.status, "timeout");
+  assert.match(text, /^run\nstill working\n\n\ntimeout after /);
+  assert.ok(text.includes("does not match your prompt /\\(gdb\\)> /"), text);
+  assert.deepEqual(Object.keys(details.timeout_diagnosis).sort(), [
+    "consecutive_timeouts", "custom_prompt", "kind", "last_line", "prompt", "silent_ms", "total_waited_ms", "waited_ms",
+  ]);
+  assert.equal(details.timeout_diagnosis.last_line, "still working");
+  assert.equal(details.timeout_diagnosis.prompt, "\\(gdb\\)> ");
+  assert.equal(details.timeout_diagnosis.custom_prompt, true);
+  assert.equal(details.timeout_diagnosis.consecutive_timeouts, 1);
+  assert.ok(details.timeout_diagnosis.waited_ms >= 50);
+  await call(fixture, "terminal_close", { terminal_id: id });
+});

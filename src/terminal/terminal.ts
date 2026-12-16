@@ -3,12 +3,17 @@ import { keyToBytes, KEY_NAMES } from "./keys.js";
 import {
   compilePrompt,
   DEFAULT_PROMPT,
+  matchFloor,
   systemClock,
+  tailMatchesPrompt,
   waitForPrompt,
+  type MatchAnchor,
   type WaitClock,
+  type WaitOutcome,
   type WaitSource,
 } from "./prompt-wait.js";
 import type { PtyProcess } from "./pty.js";
+import { diagnoseTimeout, type TimeoutDiagnosis } from "./timeout-diagnosis.js";
 import { Transcript } from "./transcript.js";
 
 /** The tty line discipline truncates canonical-mode lines at 4,096 bytes; stay below it. */
@@ -49,6 +54,8 @@ export type SendResult = {
   text: string;
   status: "ready" | "timeout" | "exited";
   carriedOver: boolean;
+  /** Why the wait ended without a prompt; present on a timeout that actually waited (not on a zero-second poll). */
+  diagnosis?: TimeoutDiagnosis;
 };
 
 export type TerminalInfo = {
@@ -79,6 +86,9 @@ export class Terminal implements WaitSource {
 
   private busy = false;
   private ending = false;
+  /** Consecutive timeouts that actually waited, and the time they took; any other outcome resets them. */
+  private timeoutStreak = 0;
+  private timeoutWaitedMs = 0;
   private readonly listeners = new Set<() => void>();
   private readonly exitedPromise: Promise<void>;
 
@@ -199,7 +209,7 @@ export class Terminal implements WaitSource {
     }
 
     this.busy = true;
-    this.lastActivityAt = this.clock.now();
+    const callStart = (this.lastActivityAt = this.clock.now());
     try {
       const sendStart = this.transcript.end;
       const carriedOver = this.transcript.cursor < sendStart;
@@ -207,15 +217,13 @@ export class Terminal implements WaitSource {
 
       // The last non-empty line: a trailing line break in the input must not hide the echo.
       const echo = input === undefined || params.secret ? undefined : input.split("\n").filter(Boolean).at(-1);
-      const outcome = await waitForPrompt(
-        this,
-        { sendStart, sent: written !== undefined, echo },
-        { ...wait, signal: params.signal },
-        this.clock,
-      );
+      const anchor: MatchAnchor = { sendStart, sent: written !== undefined, echo };
+      const outcome = await waitForPrompt(this, anchor, { ...wait, signal: params.signal }, this.clock);
       if (outcome === "aborted") throw new Error("Request aborted");
 
-      return { text: this.transcript.consume(), status: outcome, carriedOver };
+      // Before `consume()`: the diagnosis reads the transcript from the delivery cursor.
+      const diagnosis = this.diagnose(outcome, wait, anchor, callStart);
+      return { text: this.transcript.consume(), status: outcome, carriedOver, ...(diagnosis ? { diagnosis } : {}) };
     } finally {
       this.busy = false;
       this.lastActivityAt = this.clock.now();
@@ -227,9 +235,45 @@ export class Terminal implements WaitSource {
     return this.transcript.consume();
   }
 
-  private resolveWait(params: WaitParams) {
-    const source = params.prompt ?? this.defaults.prompt ?? DEFAULT_PROMPT;
+  /** Updates the timeout streak and explains a timeout; undefined for every other outcome and for polls. */
+  private diagnose(
+    outcome: WaitOutcome,
+    wait: ResolvedWait,
+    anchor: MatchAnchor,
+    callStart: number,
+  ): TimeoutDiagnosis | undefined {
+    if (outcome !== "timeout") {
+      this.timeoutStreak = 0;
+      this.timeoutWaitedMs = 0;
+      return undefined;
+    }
+    // A zero-second wait is the caller reading what is there, not a wait that failed: it neither counts nor resets.
+    if (wait.timeoutMs <= 0) return undefined;
+
+    const now = this.clock.now();
+    const waitedMs = now - callStart;
+    this.timeoutStreak += 1;
+    this.timeoutWaitedMs += waitedMs;
+    return diagnoseTimeout({
+      waitedMs,
+      timeoutMs: wait.timeoutMs,
+      output: this.transcript.slice(matchFloor(this.transcript, anchor) ?? anchor.sendStart),
+      silentMs: now - this.lastOutputAt,
+      defaultMatches: wait.custom && tailMatchesPrompt(this.transcript, anchor, DEFAULT_PROMPT_PATTERN),
+      prompt: { source: wait.promptSource, custom: wait.custom },
+      streak: this.timeoutStreak,
+      totalWaitedMs: this.timeoutWaitedMs,
+    });
+  }
+
+  private resolveWait(params: WaitParams): ResolvedWait {
+    // An empty prompt means "not given": models routinely fill optional string parameters with "", and an
+    // empty expression would match any output, reporting ready in the middle of a line.
+    const given = params.prompt || this.defaults.prompt;
+    const source = given || DEFAULT_PROMPT;
     return {
+      promptSource: source,
+      custom: Boolean(given),
       prompt: compileValidPrompt(source),
       quietMs: params.quiet_ms ?? this.defaults.quietMs ?? DEFAULT_QUIET_MS,
       timeoutMs: (params.timeout ?? DEFAULT_TIMEOUT_SECONDS) * 1_000,
@@ -266,6 +310,17 @@ export class Terminal implements WaitSource {
     for (const listener of [...this.listeners]) listener();
   }
 }
+
+type ResolvedWait = {
+  prompt: RegExp;
+  promptSource: string;
+  /** The caller supplied the prompt, at start or for this call, instead of the default rule. */
+  custom: boolean;
+  quietMs: number;
+  timeoutMs: number;
+};
+
+const DEFAULT_PROMPT_PATTERN = compilePrompt(DEFAULT_PROMPT);
 
 export function compileValidPrompt(source: string): RegExp {
   try {

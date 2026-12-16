@@ -371,3 +371,89 @@ test("a trailing line break in the input does not hide the echo from the prompt 
   assert.equal((await sending).result.status, "ready");
   await manager.closeTerminal(1, terminal.id);
 });
+
+const SHORT = { quiet_ms: 0, timeout: 0.05 };
+
+test("a prompt given at start that misses the banner is diagnosed on the start call itself", async () => {
+  const { manager, ptys, clock } = setup();
+  const starting = manager.start(1, "/work", { command: "gdb", prompt: "\\(gdb\\)> ", ...SHORT });
+  ptys.at(-1)!.emit("banner\n(gdb) ");
+  clock.time += 3_000;
+  const { terminal, result } = await starting;
+
+  assert.equal(result.status, "timeout");
+  assert.equal(result.diagnosis?.kind, "prompt_mismatch");
+  assert.equal(result.diagnosis?.lastLine, "(gdb)");
+  assert.deepEqual(result.diagnosis?.prompt, { source: "\\(gdb\\)> ", custom: true });
+  assert.equal(result.diagnosis?.silentMs, 3_000);
+  await manager.closeTerminal(1, terminal.id);
+});
+
+test("the echo of the input is not program output, so a silent program is reported as no output", async () => {
+  const { manager, ptys, clock } = setup();
+  const { terminal } = await startShell(manager, ptys);
+
+  const sending = manager.send(1, terminal.id, { input: "run", ...SHORT });
+  ptys[0].emit("run\r\n"); // only the tty echo
+  clock.time += 2_000;
+  const { result } = await sending;
+
+  assert.equal(result.status, "timeout");
+  assert.equal(result.diagnosis?.kind, "no_output");
+  await manager.closeTerminal(1, terminal.id);
+});
+
+test("consecutive timeouts accumulate and any other outcome resets them", async () => {
+  const { manager, ptys, clock } = setup();
+  const { terminal } = await startShell(manager, ptys);
+
+  const wait = async (advance: number) => {
+    const sending = manager.send(1, terminal.id, { input: "run", ...SHORT });
+    clock.time += advance;
+    return (await sending).result;
+  };
+  assert.equal((await wait(10_000)).diagnosis?.streak, 1);
+  const second = await wait(5_000);
+  assert.equal(second.diagnosis?.streak, 2);
+  assert.equal(second.diagnosis?.totalWaitedMs, 15_000);
+
+  const ready = manager.send(1, terminal.id, READY);
+  ptys[0].emit("done\n(gdb) ");
+  assert.equal((await ready).result.status, "ready");
+
+  const again = await wait(4_000);
+  assert.equal(again.diagnosis?.streak, 1, "a ready result starts the count over");
+  assert.equal(again.diagnosis?.totalWaitedMs, 4_000);
+  await manager.closeTerminal(1, terminal.id);
+});
+
+test("a zero-second poll is neither explained nor counted, and does not reset the streak", async () => {
+  const { manager, ptys, clock } = setup();
+  const { terminal } = await startShell(manager, ptys);
+
+  const first = manager.send(1, terminal.id, { input: "run", ...SHORT });
+  clock.time += 1_000;
+  assert.equal((await first).result.diagnosis?.streak, 1);
+
+  const poll = await manager.send(1, terminal.id, { timeout: 0 });
+  assert.equal(poll.result.status, "timeout");
+  assert.equal(poll.result.diagnosis, undefined);
+
+  const second = manager.send(1, terminal.id, { input: "run", ...SHORT });
+  clock.time += 1_000;
+  assert.equal((await second).result.diagnosis?.streak, 2);
+  await manager.closeTerminal(1, terminal.id);
+});
+
+test("an empty prompt means the default rule, not an expression that matches any output", async () => {
+  const { manager, ptys } = setup();
+  const { terminal } = await startShell(manager, ptys);
+
+  const sending = manager.send(1, terminal.id, { input: "run", prompt: "", ...SHORT });
+  ptys[0].emit("run\r\nworking\n");
+  const { result } = await sending;
+
+  assert.equal(result.status, "timeout");
+  assert.equal(result.diagnosis?.prompt.custom, false);
+  await manager.closeTerminal(1, terminal.id);
+});

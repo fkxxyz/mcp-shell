@@ -52,24 +52,24 @@ export function compilePrompt(prompt: string): RegExp {
   return new RegExp(`(?:${prompt})$`);
 }
 
+/**
+ * Offset from which the program's own output counts, i.e. just after the echo of the input.
+ * Undefined when the echo cannot be located and no finished line exists yet, so nothing may match.
+ */
+export function matchFloor(transcript: Transcript, anchor: MatchAnchor): number | undefined {
+  if (!anchor.sent) return transcript.cursor;
+  if (!anchor.echo) return anchor.sendStart;
+  const index = transcript.indexOf(anchor.echo, anchor.sendStart);
+  if (index >= 0) return index + anchor.echo.length;
+  // The echo cannot be located (for example readline redrew a long line): require a finished line.
+  if (!transcript.slice(anchor.sendStart).includes("\n")) return undefined;
+  return anchor.sendStart;
+}
+
 /** Whether the transcript tail currently looks like a prompt, ignoring the quiet period. */
 export function tailMatchesPrompt(transcript: Transcript, anchor: MatchAnchor, prompt: RegExp): boolean {
-  let floor: number;
-  if (!anchor.sent) {
-    floor = transcript.cursor;
-  } else if (anchor.echo) {
-    const index = transcript.indexOf(anchor.echo, anchor.sendStart);
-    if (index >= 0) {
-      floor = index + anchor.echo.length;
-    } else {
-      // The echo cannot be located (for example readline redrew a long line): require a finished line.
-      if (!transcript.slice(anchor.sendStart).includes("\n")) return false;
-      floor = anchor.sendStart;
-    }
-  } else {
-    floor = anchor.sendStart;
-  }
-
+  const floor = matchFloor(transcript, anchor);
+  if (floor === undefined) return false;
   return prompt.test(transcript.slice(Math.max(floor, transcript.end - PROMPT_WINDOW)));
 }
 
