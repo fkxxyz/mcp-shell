@@ -44,5 +44,5 @@ export const browser = new Node({ summary: "The user's browser renders the conso
 export const migration = new Debt({
   summary: "Detailed architecture views and operating instructions still carry contracts not represented by checked objects.",
   concerns: [connection, workspace, execution, upstream, observability, console_ui, engineering],
-  text: "Retain the legacy navigation and verification until its individual claims, references and evidence are reconciled.",
+  text: "Transfer unique claims and checks before removing their prose, inbound routes and finally the legacy navigator; do not maintain a second architecture authority.",
 });

@@ -130,17 +130,7 @@ Aborting the request (`extra.signal`) stops only the wait. The input is already 
 
 ## Lifecycle
 
-```text
-running --process exit--> exited(process_exit) --5 min--> removed
-running --idle deadline--> exited(idle_timeout) --5 min--> removed
-running --terminal_close--> removed
-exited  --terminal_close--> removed
-```
-
-- **Start.** The manager rejects the call when the server is closing or the count limit is reached (evicting the oldest exited record first), spawns the PTY, registers the process with `ProcessSupervisor`, and creates the record.
-- **Idle.** `idle_deadline = last_activity_at + idle_timeout`. `last_activity_at` is set when a `terminal_send` begins and when it returns; a wait in progress is never idle. The program's own output is not activity. One unreferenced sweep timer, running only while any record exists, checks deadlines every five seconds. Expiry stops the process through the termination ladder and keeps the record as `exited(idle_timeout)`.
-- **Close.** `terminal_close` stops the process, waits for exit within the ladder's bound, returns the remaining output, and removes the record. A `terminal_send` waiting at that moment returns `exited` with `end_reason: closed`; the remaining output goes to exactly one of the two callers.
-- **Retention.** Exited records stay readable for five minutes and count toward `TERMINAL_MAX_COUNT` until removed.
+For ownership across reconnect and restart, run `bun knowledge/main.ts show architecture.lifetimes.reconnect_or_restart`. For the idle and retention clocks, run `bun knowledge/main.ts show architecture.lifetimes.terminal_expiry`. Deadlines are checked by one five-second sweep timer, active only while the registry holds records.
 
 ### Termination ladder
 
@@ -150,7 +140,7 @@ exited  --terminal_close--> removed
 
 `terminal_start` and `terminal_send` are shutdown-cancellable invocations: they only wait, so interrupting them is harmless. On application close, `TerminalManager` stops the sweep timer and refuses new terminals; the supervisor's close sends `SIGHUP` to every tracked terminal, waits one second, and sends `SIGKILL` to survivors, as defined in [Process Lifecycle](../08-cross-cutting-concepts/process-lifecycle.md).
 
-A restart ends every terminal; `terminal_list` is empty afterward while Shells persist. A crash without cleanup also ends them, because the kernel hangs up the PTY session when the server's master descriptor closes.
+Orderly shutdown is supervised; do not treat the in-memory PTY handle as recovery evidence after a crash.
 
 ## Recording
 

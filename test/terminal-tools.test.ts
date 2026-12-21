@@ -16,7 +16,7 @@ import { waitUntil } from "./helpers.js";
 
 const TERMINAL_TOOLS = ["terminal_start", "terminal_send", "terminal_close", "terminal_list"];
 
-type Fixture = { client: Client; baseUrl: string; shellId: number; ptys: FakePty[]; project: string };
+type Fixture = { transport: StreamableHTTPClientTransport; client: Client; baseUrl: string; shellId: number; ptys: FakePty[]; project: string };
 
 async function startFixture(t: TestContext, options: { backend?: boolean } = {}): Promise<Fixture> {
   const dir = await mkdtemp(join(tmpdir(), "mcp-terminal-tools-"));
@@ -49,7 +49,8 @@ async function startFixture(t: TestContext, options: { backend?: boolean } = {})
   });
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const client = new Client({ name: "terminal-test", version: "1.0.0" });
-  await client.connect(new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`)));
+  const transport = new StreamableHTTPClientTransport(new URL(`${baseUrl}/mcp`));
+  await client.connect(transport);
   t.after(async () => {
     await client.close().catch(() => {});
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
@@ -59,7 +60,7 @@ async function startFixture(t: TestContext, options: { backend?: boolean } = {})
 
   const created = await client.callTool({ name: "create_shell", arguments: { cwd: project } });
   const shellId = Number((created.structuredContent as { shell_id?: unknown }).shell_id);
-  return { client, baseUrl, shellId, ptys, project };
+  return { transport, client, baseUrl, shellId, ptys, project };
 }
 
 type ToolResult = { isError?: boolean; content: Array<{ text: string }>; structuredContent?: { content: Array<{ text: string }>; details: Record<string, any> } };
@@ -138,6 +139,33 @@ test("start, send, list, and close follow the documented result shape", async (t
   assert.equal(closed.structuredContent!.details.end_reason, "closed");
   assert.equal(closed.structuredContent!.details.terminal_id, id);
   assert.deepEqual(fixture.ptys[0].kills, ["SIGHUP"]);
+});
+
+test("reinitializing MCP retains the Shell and its running terminal", async (t) => {
+  const first = await startFixture(t);
+  const { id } = await startedTerminal(first);
+  const oldSession = first.transport.sessionId;
+  assert.ok(oldSession);
+  await first.transport.terminateSession();
+  await first.client.close();
+
+  const client = new Client({ name: "terminal-test", version: "1.0.0" });
+  const transport = new StreamableHTTPClientTransport(new URL(`${first.baseUrl}/mcp`));
+  try {
+    await client.connect(transport);
+    assert.ok(transport.sessionId);
+    assert.notEqual(transport.sessionId, oldSession);
+    const reconnected = { ...first, client, transport };
+    const list = await call(reconnected, "terminal_list", {});
+    assert.equal(list.structuredContent!.details.terminals.length, 1);
+    assert.equal(list.structuredContent!.details.terminals[0].terminal_id, id);
+    assert.equal(list.structuredContent!.details.terminals[0].status, "running");
+    const closed = await call(reconnected, "terminal_close", { terminal_id: id });
+    assert.equal(closed.structuredContent!.details.end_reason, "closed");
+    assert.equal(first.ptys.length, 1);
+  } finally {
+    await client.close();
+  }
 });
 
 test("errors carry the documented names and ownership is per Shell", async (t) => {

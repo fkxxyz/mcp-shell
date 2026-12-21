@@ -21,14 +21,14 @@ The MCP server exposes application-owned file and shell tools, a structured patc
 - `src/lsp/` contains the reusable LSP runtime boundaries: `connection.ts` owns stdio/JSON-RPC lifecycle, while `client.ts` owns initialization, capabilities, document synchronization, feature requests, and diagnostics convergence.
 - `src/upstream/` proxies optional unauthenticated Streamable HTTP upstreams: `config.ts` validates `upstreams.yaml`, `connection.ts` shares one client per upstream, and `proxy.ts` registers their startup-fetched tools. See `docs/architecture/09-architecture-decisions/upstream-mcp-proxy.md`.
 - `src/host/` contains narrow cross-tool host mechanisms for path resolution, structured file-mutation coordination, and supervised child-process lifecycle. `ProcessSupervisor` tracks any `SupervisedProcess` (including PTY terminals) and owns the single graceful-signal, wait, `SIGKILL` termination ladder.
-- `src/terminal/` is the interactive terminal runtime: the `PtyProcess` port and `@lydell/node-pty` adapter (`pty.ts`, the only importer), the cleaned bounded transcript (`transcript.ts`), key names (`keys.ts`), the completion rule (`prompt-wait.ts`), one terminal (`terminal.ts`), and the registry with limits, idle expiry, and retention (`terminal-manager.ts`). It depends only on `src/host/` and `src/command-path.ts`. `src/tools/terminal.ts` is its MCP adapter. See `docs/architecture/09-architecture-decisions/interactive-terminals.md` and `docs/architecture/06-runtime-view/interactive-terminal-session.md`.
+- For Shell, session and terminal ownership on reconnect or restart, run `bun knowledge/main.ts show architecture.lifetimes.reconnect_or_restart`. The [terminal tool reference](architecture/06-runtime-view/interactive-terminal-session.md) covers calls, output and prompt matching.
 - `web/` is the React + TypeScript Web Console built by Vite. TanStack Router owns routes, TanStack Query owns request-derived server state, and the Activity feature keeps SSE/live ordering logic feature-local.
 - `docs/architecture/` contains architecture Views and navigation/governance metadata.
 - `archdoc.ts` is the architecture documentation navigator and structural validator.
 - Express handles HTTP routes and form/JSON parsing.
 - `@modelcontextprotocol/sdk` implements the MCP server and Streamable HTTP transport.
 - OAuth authorization codes, access tokens, and refresh tokens are held in memory and persisted to `~/.mcp-shell/state.json` using atomic rename. Remote OAuth clients are configured in `~/.mcp-shell/oauth-clients.yaml`; client secrets stay out of the process environment. The config and state directory/files are created with restrictive permissions.
-- MCP transports are kept in a process-local map keyed by MCP session ID. Restarting the process ends active sessions; persisted OAuth tokens remain valid while their client registration remains configured.
+- Persisted OAuth tokens remain valid across restart while their client registration remains configured.
 
 ## Architecture Workflow
 
@@ -126,4 +126,4 @@ npm run dev
 - User-level systemd lifecycle policy has a repository-owned install/check path, but production build artifacts are still updated in place rather than switched atomically as a release unit.
 
 - Upstream proxying is Streamable HTTP only and fixed at startup. Each upstream has one connection shared by all MCP sessions, so upstreams must be stateless or tolerate concurrent callers. Proxied calls are not recorded in tool history, and upstream tools carry full host authority.
-- Interactive terminals are process-local, POSIX-only, and end on restart. Output readiness is inferred heuristically, delivered output is not re-readable, and terminals are not visible through the Observability API. The PTY backend is a prebuilt optional native addon; without it the terminal tools are not registered.
+- Interactive terminals are POSIX-only. Output readiness is inferred heuristically, delivered output is not re-readable, and terminals are not visible through the Observability API. The PTY backend is a prebuilt optional native addon; without it the terminal tools are not registered.

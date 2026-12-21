@@ -1,0 +1,45 @@
+import { Scenario } from "../_meta.ts";
+import { reuse_directory, see_activity } from "../requirements/product.ts";
+import { continue_program } from "../requirements/terminals.ts";
+import { connection, execution, observability, workspace } from "./map.ts";
+
+export const reconnect_or_restart = new Scenario({
+  summary: "Recover the right handle: a transport session, a Shell directory and a running terminal have different lifetimes.",
+  involves: [connection, workspace, execution], serves: [reuse_directory, continue_program],
+  text: [
+    "An MCP initialization creates a process-local transport addressed by mcp-session-id across requests.",
+    "Ending the transport removes its session, not the Shell or terminal.",
+    "After server restart initialize again; transport IDs are not persisted.",
+    "Client logical-session hints group activity records; they do not identify the transport or own its Shells.",
+    "A Shell is a database row (integer shell_id, directory, creation time), not a child process.",
+    "Distinct IDs can name the same directory.",
+    "Reopening the same store restores the directory handles, not program state.",
+    "The application, not the transport, owns the terminal registry.",
+    "terminal_list resolves by Shell; terminal_send and terminal_close need that shell_id and terminal_id.",
+    "Application shutdown stops supervised terminals; a fresh registry has none to reattach.",
+    "No transcript replay across restart is promised.",
+  ],
+  tests: [
+    "test/terminal-tools.test.ts::reinitializing MCP retains the Shell and its running terminal",
+    "test/shell.test.ts::shell IDs persist and increase across store reopen",
+    "test/terminal-manager.test.ts::a closing manager refuses new terminals and the supervisor hangs up running ones",
+  ],
+});
+
+export const terminal_expiry = new Scenario({
+  summary: "A wait timing out, the terminal going idle and the Shell becoming inactive are three different events.",
+  involves: [execution, observability], serves: [continue_program, see_activity],
+  text: [
+    "A terminal_send wait timeout returns control without ending the process.",
+    "Sending touches the idle clock; a wait in progress is exempt.",
+    "Program output alone does not extend the deadline.",
+    "On a sweep after expiry the manager stops the process and retains its exited record for five minutes, subject to explicit close or capacity eviction.",
+    "Separately, the activity display uses running tool invocations and the time of the last Shell event.",
+    "Its five-minute quiet window does not terminate a terminal or delete the durable Shell.",
+  ],
+  tests: [
+    "test/terminal-manager.test.ts::late output after a timeout is delivered by the next call as carried_over",
+    "test/terminal-manager.test.ts::a terminal with a wait in progress is never idle, and sends restart the idle clock",
+    "test/activity-policy.test.ts::activity presence expires exactly at the five-minute boundary",
+  ],
+});

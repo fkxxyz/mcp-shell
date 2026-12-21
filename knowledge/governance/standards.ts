@@ -25,7 +25,7 @@ export const upkeep = new Standard({
   kind: GovernanceKind.KNOWLEDGE, because: [engineering],
 });
 export const transition = new Standard({
-  summary: "Keep the remaining architecture and operating records reachable during migration.",
-  rule: "Use bun knowledge/main.ts guide documents for the legacy routes; a registered document is a remaining source, not proof of its claims.",
+  summary: "Retire the legacy architecture navigator when its last unique contract and verification responsibility has moved.",
+  rule: "Use the checked objects as the destination; retain legacy routes only while they carry unmigrated knowledge.",
   kind: GovernanceKind.KNOWLEDGE, because: [migration],
 });
