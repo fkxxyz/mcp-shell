@@ -7,7 +7,14 @@ export const host_work = new Goal({
   text: "One process serves one host; a Shell names a working directory, not a separate account or a filesystem sandbox.",
 });
 
-export const access = new Feature({ summary: "Connect to the same MCP service locally or through an authenticated remote connection.", serves: [host_work] });
+export const access = new Feature({
+  summary: "Connect to the same MCP service locally or through an authenticated remote connection.", serves: [host_work],
+  excludes: [
+    "Separate tenant accounts or permissions: remote registrations identify clients of one host owner.",
+    "Issuing OAuth grants for other services: the protected resource is this MCP service.",
+    "Sharing a transport session between server processes: a session belongs to the process that initialized it.",
+  ],
+});
 export const tools = new Feature({ summary: "Work with named directories, files, commands, language servers and optional terminals through MCP.", serves: [host_work] });
 export const inspect = new Feature({ summary: "Inspect running and completed tool activity without giving a reader a tool-execution interface.", serves: [host_work] });
 export const maintain = new Quality({
