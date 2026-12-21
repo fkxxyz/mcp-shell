@@ -15,30 +15,11 @@ The MCP server exposes application-owned file and shell tools, a structured patc
 
 ## Architecture Workflow
 
+Start with the [checked project map](../AGENTS.md) to find the owner and constraints for a change.
+
 For language servers and interactive terminals, run `bun knowledge/main.ts area execution`; for how the Web Console ships, run `bun knowledge/main.ts show architecture.console.application`. For what the read API exposes about tool calls and terminals, run `bun knowledge/main.ts show architecture.observation.read_models`.
 
-To consult the remaining architecture views, start with:
-
-```sh
-bun archdoc.ts --help
-```
-
-Use `archdoc` to discover the Views relevant to the task before reviewing or changing implementation:
-
-```sh
-bun archdoc.ts choices --stakeholder developer
-bun archdoc.ts views --stakeholder developer --concern <concern> --activity <activity> --facet domain=<domain> [--viewpoint <viewpoint>]
-```
-
-Choose valid values and reachable combinations from `choices`. Read the relevant returned Markdown files; `views` returns paths and summaries, not document contents.
-
-When architecture documentation changes, validate it with:
-
-```sh
-bun archdoc.ts check
-```
-
-`check` validates document structure and navigation relationships. Confirm architectural claims against implementation and tests.
+For unmigrated views, use the [legacy architecture index](architecture/00-architecture-index/README.md) for lookup and structural checks. Add `--stakeholder developer` to `choices` or `views` to filter for developer tasks. Verify claims against implementation and tests.
 
 ## Request Flow
 
