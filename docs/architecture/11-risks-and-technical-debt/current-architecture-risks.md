@@ -245,20 +245,6 @@ Control: clients must reinitialize MCP sessions after reconnect. Do not infer MC
 - **Exit criteria:** all application-owned child trees use one declared process-tree termination mechanism or explicitly documented platform-specific adapter, TERM/KILL/tree semantics have canonical tests, and adding a new child-process-backed tool does not require inventing another shutdown policy.
 - **Priority:** medium; LSP protocol cleanup is now correct and bounded, but duplicated OS lifecycle authority remains and platform divergence can recreate the same class of defect.
 
-## Directory LSP Diagnostics Serialize Per-File Convergence
-
-- **Root cause:** directory diagnostics reuse one LSP client but process selected files sequentially, and each file waits for its own pull response or push-diagnostics convergence before the next file is synchronized.
-- **Primary cost dimension:** user latency.
-- **Current cost:** directory checks can accumulate per-file latency across as many as the configured scan cap. Push-only servers are especially exposed because opening one file and waiting for its publication can delay opening the next; even pull-capable servers cannot overlap independent document requests. The exact magnitude varies by language server and workspace size.
-- **Evidence:** directory aggregation currently awaits `client.diagnostics(file)` inside a sequential file loop. During the readiness repair, a real cold TypeScript-language-server smoke required seconds for the first push-diagnostics publication, showing that per-file convergence latency can be material even though the single-file path is now event-driven rather than sleep-driven.
-- **Cost mechanism:** one shared server can potentially make progress on multiple documents, but the caller withholds later document synchronization until earlier diagnostic convergence completes. Total latency therefore trends toward the sum of per-file waits rather than the server's achievable overlapped throughput.
-- **Reachable better state:** first measure representative pull and push servers, then introduce only the minimum bounded overlap that materially improves directory latency—for example synchronizing a small batch before collecting results or using bounded concurrent pulls—while preserving deterministic result/error aggregation and avoiding unbounded request fan-out.
-- **Governing constraint:** directory diagnostics remain bounded in file count and concurrency, but independent per-file work is not unnecessarily serialized when the language server can safely overlap it.
-- **Scope discovery:** include directory file collection/caps, `aggregateDiagnosticsForDirectory`, document synchronization, pull versus push diagnostics, publication waiters, abort behavior, language-server request concurrency, error aggregation, and representative real-server latency measurements.
-- **Repair direction:** measure before changing scheduling. Do not replace the current serial loop with unbounded `Promise.all`; choose a small bounded strategy only if measurements show material benefit and server behavior remains stable.
-- **Exit criteria:** representative directory diagnostics have before/after latency evidence, concurrency remains explicitly bounded, abort/error behavior stays deterministic, and both push-only and pull-capable server paths retain correctness.
-- **Priority:** low pending measurement; the serialization mechanism is definite, but lifetime user cost and the safest degree of overlap are server-dependent.
-
 ## Windows Command Resolution Lacks Executable Verification
 
 - **Root cause:** mcp-shell maintains Windows-specific executable-resolution semantics, but the canonical repository verification path has no checked-in Windows execution environment. The platform-specific proof therefore exists only as a conditional test and is skipped on non-Windows development hosts.

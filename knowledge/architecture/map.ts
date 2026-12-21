@@ -34,6 +34,17 @@ export const language_server_adapter_responsibilities = new Debt({
     "The launch fixture exercises project-level Pi-style configuration; support or removal of project and user configuration inputs is a separate decision.",
   ],
 });
+export const directory_diagnostics_serial_waits = new Debt({
+  summary: "Directory diagnostics wait on each file before starting the next.",
+  concerns: [execution, workspace],
+  text: [
+    "In src/tools/lsp.ts, aggregateDiagnosticsForDirectory reuses one client for the capped file set and awaits each file before synchronizing the next.",
+    "A file can wait for a pull response or a current push publication, so waits can add across the scan; the cost depends on the server and workspace.",
+    "A push deadline without a matching publication is recorded as a file-processing error, not as an empty diagnostic result.",
+    "Pay this when representative pull or push scans show material latency from serial waits; retain a file cap and avoid unbounded fan-out.",
+    "Close with before-and-after latency evidence for bounded overlap and checks that both modes preserve deterministic results, per-file errors and cancellation behavior.",
+  ],
+});
 export const upstream = new SourcePart({
   summary: "Connect the optional upstream services configured at startup and expose their advertised tools.",
   directories: ["src/upstream"], satisfies: [tools],
