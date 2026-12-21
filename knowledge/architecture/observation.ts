@@ -46,7 +46,8 @@ export const read_models = new Scenario({
     "Read pages or call detail for retained history and payloads.",
     "The console projects the server's facts: it can update order, refresh on a deadline or invalidate history, not replace the activity policy.",
     "The server supplies active, active_until and server_time.",
-    "A running call has no fixed deadline; active_window_ms is information, not a client-side calculation.",
+    "A running call has no fixed deadline; when the last call finishes the quiet window starts at the latest completion, not invocation start.",
+    "The server marks activity inactive at the exact deadline; active_window_ms is information, not a client-side calculation.",
     "Running state is process-local; last event and session relationships outlive retained call payloads.",
     "One point query reports a Shell's own activity; the session query returns only shell_id, active, active_until and server_time.",
     "A logical session is (declared client name, client_session_id), not a transport or authenticated identity.",
@@ -59,6 +60,8 @@ export const read_models = new Scenario({
   tests: [
     "test/observability-api.test.ts::Shell session activity aggregates client-scoped use and survives restart with broken history",
     "test/observability-activity.test.ts::latest Shell activity survives call retention and store restart",
+    "test/session-activity.test.ts::sessions use the composite client identity and include first-time running Shells",
+    "test/activity-policy.test.ts::activity presence expires exactly at the five-minute boundary",
     "web/src/features/activity/activity-model.test.ts::keeps active order stable, promotes from earlier, and expires by server-provided deadlines",
   ],
 });

@@ -41,7 +41,8 @@ export const completion = new Scenario({
     "Running IDs and projection queues are process-local; recent completed calls are capped at the lower of history retention and 10,000.",
     "Shell presence is tracked independently of recent cards so removing a row need not end activity.",
     "An activity read or write failure latches unavailable for this process; later successful writes do not prove missing activity has been restored.",
-    "A tool log is a best-effort record of a call: a history publication failure alone does not invalidate presence or replace the tool's result.",
+    "A tool log is a best-effort record: history publication failure alone does not invalidate presence or replace the tool's result or error.",
+    "The recorder reports the first history publication failure to stderr and suppresses repeats until a write succeeds.",
   ],
   tests: [
     "test/input-preview.test.ts::input preview bounds strings, collection width, and nesting depth",
@@ -49,5 +50,6 @@ export const completion = new Scenario({
     "test/session-activity.test.ts::running calls are counted by invocation and completion time cannot move backwards",
     "test/session-activity.test.ts::activity write failure remains visible even after subsequent storage recovery",
     "test/activity-tracker.test.ts::snapshot keeps shell activity facts beyond the per-workspace recent-call window",
+    "test/tool-history.test.ts::history persistence failure never replaces tool success or the original tool error",
   ],
 });
