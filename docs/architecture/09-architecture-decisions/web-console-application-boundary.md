@@ -29,7 +29,7 @@ facets:
 
 Accepted and implemented architecture decision.
 
-The later **Observability API Boundary** decision supersedes this ADR's former browser-owned API decisions. This ADR is authoritative **only** for the Web Console SPA, its Basic-authenticated `/console/*` surface, frontend stack, and single-process build/deployment model. The versioned API, its authentication, and its compatibility contract belong exclusively to the Observability API Boundary decision.
+This decision covers the bundled SPA, its browser surface, frontend stack and deployment. The public read API belongs to `architecture.observation.public_api`.
 
 ## Context
 
@@ -44,14 +44,14 @@ At the same time, mcp-shell remains a personal-host, single-process system. A se
 Introduce a first-class **Web Console** with these boundaries:
 
 - `/console/*` is the browser SPA namespace.
-- The Web Console consumes the Observability API governed by the **Observability API Boundary** decision; it does not own a separate browser API.
+- The Web Console consumes the public read API; it does not own a separate browser API.
 - `WEB_PASSWORD` enables `/console/*`; when absent, the browser application is not mounted.
 - When the Web surface is enabled, `GET /` is a non-cacheable `302` convenience redirect to `/console/`; it is not part of the authenticated Web authority and remains absent when the Web surface is disabled.
-- The fixed Web Basic username remains `activity`; `WEB_PASSWORD` defines the browser authority. API credential acceptance belongs to the Observability API Boundary decision.
+- The fixed Web Basic username remains `activity`; `WEB_PASSWORD` defines the browser authority.
 - Web credentials are never accepted by `/mcp`, and MCP bearer credentials are not exposed to browser code.
 - The current Web authority is read-only observation. It can query Shell/log facts and subscribe to Activity events but cannot execute tools, mutate configuration, delete logs, or manage Shell lifecycle.
 
-Activity is the first Web Console feature, not the Web Console identity. API path/version, external-consumer compatibility, and read-only API authentication are governed by the Observability API Boundary ADR.
+Activity is the first Web Console feature, not the Web Console identity.
 
 ## Frontend Stack
 
@@ -98,7 +98,7 @@ SPA fallback applies only inside `/console`. Missing `/console/assets/*` files r
 
 The application root is only a browser-discovery entry point. It redirects to `/console/` rather than hosting the SPA itself, preserving the explicit Web namespace and avoiding deployment-specific redirect rules in reverse proxies.
 
-The HTML shell is `Cache-Control: no-store`. Content-hashed Vite assets may be cached as immutable for one year. API cache policy belongs to the Observability API Boundary.
+The HTML shell is `Cache-Control: no-store`. Content-hashed Vite assets may be cached as immutable for one year.
 
 ## Security Consequences
 

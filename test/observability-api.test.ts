@@ -232,10 +232,15 @@ test("MCP tool calls appear in v1 activity, Shell status, history, detail, and S
     received += Buffer.from(chunk.value).toString("utf8");
   }
   assert.match(received, /event: snapshot/);
-  assert.ok(received.includes(project));
-  assert.ok(received.includes("input_preview"));
-  assert.ok(received.includes('"active_window_ms"'));
-  assert.ok(received.includes('"active_until"'));
+  const dataLine = received.split("\n").find((line) => line.startsWith("data: "));
+  assert.ok(dataLine, "the first event carries a snapshot");
+  const { server_time: streamTime, ...streamFacts } = JSON.parse(dataLine.slice(6));
+  const { server_time: pollTime, ...pollFacts } = snapshot;
+  assert.ok(Number.isFinite(Date.parse(streamTime)) && Number.isFinite(Date.parse(pollTime)));
+  // No tool calls occurred between reads: both consumers see the same facts, not the same request time.
+  assert.deepEqual(streamFacts, pollFacts);
+  assert.equal(snapshotResponse.headers.get("cache-control"), "no-store");
+  assert.equal(streamResponse.headers.get("cache-control"), "no-store");
   controller.abort();
   await reader.cancel().catch(() => {});
 });

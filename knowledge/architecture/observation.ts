@@ -1,0 +1,58 @@
+import { Decision, Rejected, Scenario } from "../_meta.ts";
+import { read_activity } from "../requirements/observation.ts";
+import { see_activity } from "../requirements/product.ts";
+import { connection, console_ui, observability } from "./map.ts";
+
+export const public_api = new Decision({
+  summary: "Serve one versioned, read-only HTTP contract to scripts and the same-origin Web Console.",
+  because: [read_activity],
+  options: [
+    new Rejected("Let the browser own an unversioned or private API", "External clients release independently; two interfaces or two activity policies would drift."),
+    new Rejected("Give a monitor MCP execution authority", "Inspecting retained activity does not require calling tools or changing the host."),
+    new Rejected("Deploy another API platform or configurable activity windows", "One listener, one release and one server interpretation meet the present requirement."),
+  ],
+  text: [
+    "The server owns /api/v1, independent of serving /console.",
+    "These GET resources cannot execute tools, alter settings, manage Shells or delete logs.",
+    "The operator manual lists the routes and configuration.",
+    "A local loopback service can be read directly; remote access requires an observability reader and HTTPS ingress.",
+    "The read credential is distinct from MCP authority.",
+    "JSON and SSE are not cached.",
+    "UTC timestamps use ISO 8601; query errors carry error.code and error.message.",
+    "Return pagination cursors unchanged.",
+    "Never infer an ID, time or sequence from them.",
+    "Add optional fields or resources compatibly.",
+    "Removing or renaming fields, changing types, identifiers, route meaning or the client interpretation of cursors requires a new version or explicit migration.",
+    "Revisit this boundary before adding mutation, cross-origin access or multiple reader scopes, or if delivery, compatibility or isolation needs outgrow the existing listener.",
+  ],
+  tests: [
+    "test/observability-api.test.ts::local mode exposes headless observability API without enabling the Web Console",
+    "test/observability-api.test.ts::MCP tool calls appear in v1 activity, Shell status, history, detail, and SSE",
+  ],
+});
+
+export const read_models = new Scenario({
+  summary: "Read the current projection, ask about one Shell or related sessions, or page retained calls.",
+  involves: [observability, connection, console_ui, public_api], serves: [read_activity, see_activity],
+  text: [
+    "A poll or the first SSE snapshot reports bounded current workspaces, recent Shells and call summaries, not an exhaustive historical log.",
+    "The open stream follows started and finished events, not durable replay.",
+    "Read pages or call detail for retained history and payloads.",
+    "The console projects the server's facts: it can update order, refresh on a deadline or invalidate history, not replace the activity policy.",
+    "The server supplies active, active_until and server_time.",
+    "A running call has no fixed deadline; active_window_ms is information, not a client-side calculation.",
+    "Running state is process-local; last event and session relationships outlive retained call payloads.",
+    "One point query reports a Shell's own activity; the session query returns only shell_id, active, active_until and server_time.",
+    "A logical session is (declared client name, client_session_id), not a transport or authenticated identity.",
+    "For a shared Shell include all directly associated sessions' member Shells, not their neighbours' other sessions.",
+    "A running member yields no deadline; otherwise take the maximum member deadline.",
+    "Known but unassociated returns false with no deadline.",
+    "A failed activity store yields 503 activity_unavailable rather than a partial snapshot: a new stream receives a JSON error before headers; an established stream ends if it encounters unavailable state.",
+    "Payload/history availability and activity availability are distinct.",
+  ],
+  tests: [
+    "test/observability-api.test.ts::Shell session activity aggregates client-scoped use and survives restart with broken history",
+    "test/observability-activity.test.ts::latest Shell activity survives call retention and store restart",
+    "web/src/features/activity/activity-model.test.ts::keeps active order stable, promotes from earlier, and expires by server-provided deadlines",
+  ],
+});

@@ -183,27 +183,7 @@ Shell and session point reads use `ActivityService`, combining durable completio
 
 ## Versioned HTTP Surface
 
-The first-class read-only API lives under `/api/v1/*`:
-
-    GET /api/v1/activity
-    GET /api/v1/activity/stream
-    GET /api/v1/shells?cwd=...
-    GET /api/v1/shells/:shell_id/activity
-    GET /api/v1/shells/:shell_id/session-activity
-    GET /api/v1/shells/:shell_id/calls
-    GET /api/v1/tool-calls/:call_id
-
-`GET /api/v1/activity` supports polling. The SSE endpoint sends the same bounded current snapshot, then `tool_call.started` and `tool_call.finished` events.
-
-Live events include the call plus server-derived workspace/Shell presence at publication time. Full tool input/output is never placed in the live feed by default.
-
-`GET /api/v1/shells/:shell_id/activity` is the authoritative point query for Shell presence. Unknown durable Shell IDs return `404 shell_not_found`.
-
-`GET /api/v1/shells/:shell_id/session-activity` returns `shell_id`, aggregate `active`, `active_until`, and `server_time`. Running work on any member yields no fixed deadline; otherwise the maximum member deadline applies, with the exact deadline inactive. A known Shell with no recorded membership returns false and a null deadline. Invalid IDs return `400 invalid_request`; unknown Shells return `404 shell_not_found`. Both point queries report unavailable activity state with `503 activity_unavailable` rather than an incomplete inactive answer.
-
-Pagination cursors are opaque transport values. Consumers may persist and return a cursor but must not decode it as a Shell ID, call ID, sequence, timestamp, or storage key.
-
-The API boundary and compatibility rules are governed by the Observability API Boundary ADR.
+The wire contract and the distinction between current activity, session presence and retained history are owned by `architecture.observation.public_api` and `architecture.observation.read_models`. Use the [operator manual](../../../README.md#observability-api-and-web-console) for routes and examples.
 
 ## Snapshot-to-Live Consistency
 
