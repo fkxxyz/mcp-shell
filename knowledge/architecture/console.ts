@@ -1,4 +1,4 @@
-import { Decision, Rejected, Scenario } from "../_meta.ts";
+import { Debt, Decision, Rejected, Scenario } from "../_meta.ts";
 import { read_activity } from "../requirements/observation.ts";
 import { maintain } from "../requirements/product.ts";
 import { connection, console_ui, engineering, observability } from "./map.ts";
@@ -57,10 +57,11 @@ export const follow_activity = new Scenario({
     "A queued event changes only the matching call and presence, not the calibrated clock.",
     "Repeated activity leaves an already active workspace in place; reactivation promotes it from earlier to the front.",
     "A local tick updates the display against server deadlines even on a quiet stream.",
-    "Each card protects running calls first among its five visible rows; bounded recent rows are not a complete Shell inventory.",
+    "Each card protects running calls first among its five visible rows.",
     "One formatter presents bounded input previews on cards and in history, ordering known arguments first without losing unknown ones.",
     "Finished events invalidate the matching Shell history and workspace inventory; Load more follows the API cursor without decoding it.",
-    "Keep running rows first and show live-only completions until refreshed history supplies a matching ID; then retained fields win while a live update flash may remain.",
+    "Show the Shell's available live rows even when no retained page supplies them.",
+    "Keep running rows first and use retained fields for completed duplicates by call ID, preserving any live update flash.",
     "Only completed rows marked payload-available offer a detail link; a previously available link can still expire before it is opened.",
   ],
   tests: [
@@ -69,6 +70,18 @@ export const follow_activity = new Scenario({
     "web/src/features/activity/activity-model.test.ts::keeps active order stable, promotes from earlier, and expires by server-provided deadlines",
     "web/src/features/activity/activity-model.test.ts::shows at most five current-and-recent calls with running calls protected from recency eviction",
     "web/src/features/activity/format-tool-call.test.ts::keeps unknown arguments after known arguments in stable name order",
+    "web/src/features/activity/activity-model.test.ts::projects bounded live calls by shell without leaking calls from sibling shells",
     "web/src/features/activity/activity-model.test.ts::keeps running calls first and returns completed duplicates to history authority",
+    "web/src/features/activity/activity-model.test.ts::shows a live completed call until refreshed history contains it",
+  ],
+});
+
+export const shell_live_call_overlay = new Debt({
+  summary: "Shell detail can omit running calls when its workspace's recent-call window fills.",
+  concerns: [console_ui, observability],
+  text: [
+    "Snapshot and reconnect rows are bounded per workspace before the browser groups them by Shell, so calls from sibling Shells can take up the window.",
+    "Row omission does not change independent Shell presence or running counts, and retained history remains the source for completed call records.",
+    "Measure concurrent workspace workloads if incomplete rows affect diagnosis; if the bound is material, give Shell detail a live projection based on running state rather than completed-call retention.",
   ],
 });

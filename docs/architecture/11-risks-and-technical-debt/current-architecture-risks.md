@@ -141,18 +141,6 @@ Control: store logs under owner-controlled local paths with restrictive permissi
 - **Exit criteria:** a failed v3 rollout has a documented and tested restore/compatibility path that preserves defined history and Shell activity guarantees, with a concrete failure signal if recovery is impossible.
 - **Priority:** medium; the mismatch arises at every schema-changing release, but a broad migration subsystem is not justified for the current one-process service.
 
-## Shell Detail Live-Call Overlay Is Bounded by Workspace Recent Calls
-
-- **Root cause:** the Shell detail live overlay is projected from each workspace's bounded `recent_calls` list rather than a complete per-Shell running-call inventory delivered to the browser.
-- **Primary cost dimension:** live-detail completeness under extreme workspace fan-out.
-- **Current cost:** after initial snapshot or reconnect, a Shell detail page can omit some concurrently running calls when one workspace has more current/recent calls than the bounded workspace call projection retains. Completed history remains authoritative once calls finish, and Shell **active presence** is no longer affected: `ActivityTracker` now keeps per-Shell running/active-window presence independently, while `ObservabilityStore.shell_activity` survives call-history retention and restart.
-- **Evidence:** the active-presence half of the former lifecycle-window debt was removed by the first-class Observability API work and is covered by retention, restart, running-call, and exact-expiry tests. The remaining browser overlay deliberately reuses bounded call rows.
-- **Cost mechanism:** one bounded structure still serves card display and Shell live-call overlay. Under unusual concurrent fan-out, row visibility can be incomplete even though presence/count semantics remain correct.
-- **Reachable better state:** if observed workloads make the omission material, expose or retain a lifecycle-complete bounded-by-running-state per-Shell call projection without coupling it to completed recent-call retention.
-- **Governing constraint:** API/Shell active status and active-Shell counts must remain lifecycle-complete; a bounded presentation overlay may omit rows only where its contract explicitly does not claim complete enumeration.
-- **Exit criteria:** either measurements show the overlay bound dominates supported concurrent workloads, or Shell live-call enumeration gets its own lifecycle-complete projection.
-- **Priority:** low; current correctness-critical presence semantics are independent, and no production evidence shows the residual row-visibility limit is material.
-
 ## Search Wrappers Can Be Bypassed Deliberately
 
 User overrides are higher precedence than repository wrappers and `--unsafe` disables the search budget.
