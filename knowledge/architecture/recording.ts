@@ -41,7 +41,7 @@ export const completion = new Scenario({
     "Running IDs and projection queues are process-local; recent completed calls are capped at the lower of history retention and 10,000.",
     "Shell presence is tracked independently of recent cards so removing a row need not end activity.",
     "An activity read or write failure latches unavailable for this process; later successful writes do not prove missing activity has been restored.",
-    "A history publication failure alone does not invalidate presence or replace the tool's result.",
+    "A tool log is a best-effort record of a call: a history publication failure alone does not invalidate presence or replace the tool's result.",
   ],
   tests: [
     "test/input-preview.test.ts::input preview bounds strings, collection width, and nesting depth",

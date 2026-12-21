@@ -37,7 +37,7 @@ export const repository_search = new Scenario({
     "Get the user's explicit permission before requesting an unbounded run; the wrapper consumes its own --unsafe argument rather than passing it to the search tool.",
     "A normal pipeline feeding grep or rg can wait for its producer without a file-search deadline.",
     "With ordinary one-shot shell stdin on /dev/null the default deadline applies; find and fd do not have a stream-filter exception.",
-    "This default limits accidental host I/O.",
+    "This search guardrail limits accidental host I/O.",
     "It neither authorizes access to files nor confines the trusted Shell.",
   ],
   tests: [

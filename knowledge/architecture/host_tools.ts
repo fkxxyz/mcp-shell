@@ -1,12 +1,16 @@
-import { Decision, Rejected, Scenario } from "../_meta.ts";
+import { Decision, Rejected, Scenario, Term } from "../_meta.ts";
 import { work_in_shell } from "../requirements/files.ts";
 import { maintain, tools } from "../requirements/product.ts";
 import { execution, workspace } from "./map.ts";
 import { supervised_stop } from "./shutdown.ts";
 
+export const host_authority = new Term({
+  summary: "Host authority is the operating-system access of the account running the service, shared by its filesystem operations and child processes.",
+});
+
 export const local_contract = new Decision({
   summary: "Own the local read, write, edit and bash contracts instead of inheriting a coding-agent runtime.",
-  because: [work_in_shell, maintain],
+  because: [work_in_shell, maintain], see: [host_authority],
   options: [
     new Rejected("Use a full coding-agent dependency or import its internals", "Agent, model and UI changes affect upgrades without serving these four operations; internal modules are not stable public exports."),
     new Rejected("Vendor its implementation or keep two interchangeable backends", "An upstream fork or a second implementation multiplies the contract and tests without a second host backend to serve."),

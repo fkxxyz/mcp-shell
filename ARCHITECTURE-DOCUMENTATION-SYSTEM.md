@@ -71,8 +71,7 @@ The top-level structure is mandatory:
         ├── 08-cross-cutting-concepts/
         ├── 09-architecture-decisions/
         ├── 10-quality-requirements/
-        ├── 11-risks-and-technical-debt/
-        └── 12-glossary.md
+        └── 11-risks-and-technical-debt/
 ```
 
 ### 3.1 Chapter mapping
@@ -91,11 +90,10 @@ The top-level structure is mandatory:
 | 09 | `09-architecture-decisions/` | Significant decisions, alternatives, rationale, consequences, and reassessment conditions. |
 | 10 | `10-quality-requirements/` | Prioritized, observable, and verifiable quality scenarios. |
 | 11 | `11-risks-and-technical-debt/` | Residual risks, persistent architecture debt, relationships, controls, and reassessment triggers. |
-| 12 | `12-glossary.md` | Concise canonical project terminology and frequently confused distinctions. |
 
 ### 3.2 File and directory invariant
 
-- Chapters 01–04 and 12 are chapter documents.
+- Chapters 01–04 are chapter documents.
 - Chapters 05–11 are chapter directories containing one or more reader-oriented Views.
 - `00-architecture-index/` is a required extension to arc42, not a replacement for it.
 - Every Markdown file under `docs/architecture/` is a governed Architecture View.
@@ -230,7 +228,6 @@ Every `docs/architecture/**/*.md` file is treated as one governed View, includin
 - ADRs;
 - quality scenarios;
 - risk and debt records;
-- glossary content;
 - architecture-index definitions.
 
 This deliberate simplification creates one closed-world governance object and makes orphan detection mechanical. Unusual document kinds use a suitable Viewpoint rather than escaping governance.
@@ -630,7 +627,7 @@ Migration converts an existing arc42 corpus into governed reader-oriented Views 
 ### 14.1 Establish the fixed skeleton
 
 1. Create the mandatory `docs/architecture/` arc42 top-level structure.
-2. Preserve chapters 01–04 and 12 as chapter documents.
+2. Preserve chapters 01–04 as chapter documents.
 3. Preserve chapters 05–11 as chapter directories.
 4. Create `00-architecture-index/` and its definition directories.
 5. Keep the root handbook and helper outside the governed View corpus.
@@ -861,7 +858,7 @@ Its essential commitments are:
 
 ```text
 The arc42 top-level structure is mandatory.
-01–04 and 12 are chapter documents.
+01–04 are chapter documents.
 05–11 are chapter directories containing reader-oriented Views.
 00-architecture-index defines controlled vocabulary and navigation relationships.
 Every architecture Markdown file is a governed View.

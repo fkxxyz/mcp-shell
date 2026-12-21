@@ -30,4 +30,4 @@ Defines conventions for Views of architecture choices, alternatives, rationale, 
 
 ## View Conventions
 
-- Record context, drivers, alternatives, decision, consequences, and reassessment conditions; do not claim implementation convergence without evidence.
+- Record context, drivers, alternatives, decision, consequences, and reassessment conditions; an accepted decision records intent, not evidence that code and tests implement it.
