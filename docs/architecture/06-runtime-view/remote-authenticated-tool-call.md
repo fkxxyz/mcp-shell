@@ -85,6 +85,6 @@ Logging persistence or activity-publication failure is reported but does not con
 
 ## Session End and Process Shutdown
 
-MCP transport close removes the session from the map. Process shutdown follows the authority and ordering rules in `../08-cross-cutting-concepts/process-lifecycle.md`: new requests, session initialization, and tool invocations are closed first; admitted tools receive a three-second natural-completion window; remaining managed external processes are then terminated; admitted HTTP responses drain before MCP transports and shared stores are closed.
+MCP transport close removes the session from the map; for process shutdown and response draining, query `bun knowledge/main.ts show architecture.shutdown.drain`.
 
 A process restart invalidates active MCP sessions because the transport map is not durable. Persisted Shells remain addressable through their existing IDs after restart. Persisted OAuth tokens remain valid while their client registration and resource remain accepted, and until expiry or refresh rotation invalidates them.

@@ -52,7 +52,7 @@ test("invocation gate lets admitted work finish but rejects work admitted after 
   assert.equal(gate.activeCount, 0);
 });
 
-test("invocation gate converts forced shutdown of cancellable work into an interruption error", async () => {
+test("shutdown interruption marks only cancellable work and still waits for the other invocation", async () => {
   const gate = new InvocationGate();
   let release!: () => void;
   const blocker = new Promise<void>((resolve) => {
@@ -67,9 +67,25 @@ test("invocation gate converts forced shutdown of cancellable work into an inter
     { shutdownCancellable: true },
   );
 
+  let finishProtected!: () => void;
+  const protectedBlock = new Promise<void>((resolve) => { finishProtected = resolve; });
+  const protectedCall = gate.run(ctx => ctx.execute(async () => {
+    await protectedBlock;
+    return "written";
+  }));
+
   gate.close();
   assert.equal(gate.interruptCancellable(), 1);
   release();
   await assert.rejects(running, /Tool invocation interrupted by server shutdown/);
-  await gate.drained();
+  assert.equal(gate.activeCount, 1);
+  let drained = false;
+  const draining = gate.drained().then(() => { drained = true; });
+  await Promise.resolve();
+  assert.equal(drained, false);
+
+  finishProtected();
+  assert.equal(await protectedCall, "written");
+  await draining;
+  assert.equal(drained, true);
 });
