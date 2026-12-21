@@ -337,9 +337,7 @@ Start the TypeScript server watcher and Vite together:
 npm run dev
 ```
 
-`npm run dev` starts the server first, reads the actual listen address it reports, then starts Vite with that origin as the `/api/*` proxy target. `PORT` therefore has one authority: the mcp-shell server configuration. Browser code itself always uses the same relative API URLs in development and production.
-
-`npm run dev:web` is intentionally a lower-level command. When used directly, set `MCP_SHELL_DEV_API_ORIGIN` explicitly; normal development should use `npm run dev`.
+For the proxy's source and how to start only Vite, run `bun knowledge/main.ts show architecture.console.application`.
 
 Run tests:
 

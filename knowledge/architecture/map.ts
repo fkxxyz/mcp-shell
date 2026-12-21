@@ -102,7 +102,12 @@ export const engineering = new SourcePart({
   directories: ["scripts", "test", "deploy", "docs", "knowledge"],
   files: [".gitignore", "AGENTS.md", "ARCHITECTURE-DOCUMENTATION-SYSTEM.md", "README.md", "archdoc.ts", "package-lock.json", "package.json", "tsconfig.json", "tsconfig.server.json"],
   satisfies: [maintain],
-  text: "npm run build produces both release artifacts; npm start runs the compiled Node entry point without a TypeScript or Vite watcher.",
+  text: [
+    "Use a sibling ../mcp-shell-<topic> worktree on feat/<topic> for feature work so master stays clean.",
+    "Remove a merged topic worktree once no more work is planned there.",
+    "Bootstrap with the operator manual's npm install command so an inherited production environment does not omit the dependencies needed to watch, build and test.",
+    "npm run build produces both release artifacts; npm start runs the compiled Node entry point without a TypeScript or Vite watcher.",
+  ],
 });
 export const production_release_switch = new Debt({
   summary: "Production builds replace server and Web artifacts in place without a switch for the complete release.",

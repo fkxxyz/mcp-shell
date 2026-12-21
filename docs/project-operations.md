@@ -102,18 +102,6 @@ Command lookup uses a pinned PATH prefix. `~/.mcp-shell/bin` is always the first
 
 The repository command layer wraps `rg`, `find`, `fd`, and `grep` with a 200ms wall-clock search budget. Searches that exceed the budget are terminated and report `MCP_SEARCH_TIMEOUT`; output produced before termination remains visible. Narrow the search first. Never add the wrapper-only `--unsafe` argument on your own: broad disk scans wear the disk and shorten its life. For a broad or slow search, ask the user for permission, stating the path, the reason, and why a narrower search cannot answer the question, and add `--unsafe` (anywhere in the arguments; the wrapper removes it before invoking the real command) only after explicit agreement. `grep` and `rg` reading from a pipe skip the budget because they filter a stream rather than scan files.
 
-## Development
-
-Feature work uses a sibling git worktree named `../mcp-shell-<topic>` on branch `feat/<topic>`, so `master` stays clean. Remove the worktree after its branch is merged.
-
-Install development dependencies with `npm install --include=dev`; this keeps the repository bootstrap independent of an inherited `NODE_ENV=production`. For development, run the server watcher and Vite together with:
-
-```sh
-npm run dev
-```
-
-`npm run dev` derives the Vite `/api/*` proxy target from the actual server listen address, so server `PORT` configuration remains the single development-port authority. Production uses compiled output from `npm run build`; direct execution uses `npm start`, while user-level systemd deployment uses the repository-owned template through `npm run service:install` and validates effective supervisor policy with `npm run service:check`. `npm run verify` is the canonical pre-commit/deployment verification gate and includes type checks, tests, Web dependency-boundary enforcement, production build, architecture validation, and whitespace validation. Project usage is documented in `README.md`.
-
 ## Current Boundaries
 
 - Static OAuth client registrations share one owner password and full host authority; there are no user accounts, client-specific tool permissions, or dynamic client registration.
