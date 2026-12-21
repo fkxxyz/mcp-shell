@@ -1,6 +1,6 @@
 import { Decision, Rejected, Scenario } from "../_meta.ts";
 import { work_in_shell } from "../requirements/files.ts";
-import { maintain } from "../requirements/product.ts";
+import { maintain, tools } from "../requirements/product.ts";
 import { execution, workspace } from "./map.ts";
 import { supervised_stop } from "./shutdown.ts";
 
@@ -55,5 +55,31 @@ export const structured_writes = new Scenario({
     "test/host-coordination.test.ts::same-file mutations serialize while unrelated files stay concurrent",
     "test/host-coordination.test.ts::nonexistent targets through a directory symlink share the same mutation key",
     "test/host-coordination.test.ts::multi-path acquisition is order-independent and does not deadlock",
+  ],
+});
+
+export const bootstrap = new Scenario({
+  summary: "Open the checkout with its current guidance, then load one advertised skill when needed.",
+  involves: [workspace], serves: [tools],
+  text: [
+    "create_shell validates an accessible absolute directory before allocating its ID.",
+    "The bootstrap includes global ~/.agents/AGENTS.md before the project-root AGENTS.md, where present, plus skill names and descriptions sorted by name.",
+    "Neither guidance nor skill contents enter the Shell database.",
+    "SkillCatalog scans ~/.agents/skills then the selected checkout's .agents/skills.",
+    "Within each source it visits names in JavaScript string order depth first, follows symlinks even outside the root, and tracks real directories and files to avoid cycles and duplicate visits.",
+    "Valid SKILL.md frontmatter has nonblank string name and description.",
+    "Skip invalid entries with a diagnostic; the last valid discovery of a name wins with a shadowing diagnostic, so project skills override global ones.",
+    "skill rescans for an exact case-sensitive name, limited to global skills if no shell_id is supplied.",
+    "It returns the current full file and the real path of the directory containing its discovered entry, not the parent of a symlinked file's target.",
+    "A previously advertised skill can change or disappear.",
+  ],
+  tests: [
+    "test/shell.test.ts::createShell rejects invalid roots before allocating a shell",
+    "test/shell.test.ts::createShell returns global AGENTS.md before project AGENTS.md",
+    "test/shell.test.ts::createShell lists skill summaries without loading skill instructions into bootstrap",
+    "test/skills.test.ts::SkillCatalog recursively discovers valid skills and deterministically lets the last valid duplicate win",
+    "test/skills.test.ts::SkillCatalog follows directory and SKILL.md symlinks, preserves the logical skill directory, and terminates cycles",
+    "test/skills.test.ts::SkillCatalog rescans on each load and uses exact case-sensitive names",
+    "test/skills.test.ts::SkillCatalog combines global and project skills with project precedence and no cross-project leakage",
   ],
 });

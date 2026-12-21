@@ -44,3 +44,22 @@ export const language_server_launch = new Scenario({
     "test/command-path.test.ts::resolveExecutable honors PATHEXT on Windows",
   ],
 });
+
+export const language_server_request = new Scenario({
+  summary: "Run a language request from protocol state, rather than guessing when a child is ready.",
+  involves: [workspace, execution], see: [language_server_launch], serves: [work_in_shell],
+  text: [
+    "The stdio connection correlates replies and rejects pending work on child exit.",
+    "The client initializes, checks the server's advertised optional capabilities and synchronizes the document before issuing its request.",
+    "With diagnosticProvider use pull diagnostics.",
+    "For push-only servers wait for matching current-document publication, including one arriving during didOpen; detect failure with a bounded wait, not a fixed readiness sleep.",
+  ],
+  tests: [
+    "test/lsp-connection.test.ts::stdio LSP connection rejects pending work when the server exits",
+    "test/lsp-client.test.ts::document request follows didOpen without a readiness timer",
+    "test/lsp-client.test.ts::optional LSP feature fails from server capabilities before document sync",
+    "test/lsp-client.test.ts::pull diagnostics uses diagnosticProvider and reuses previous result ids",
+    "test/lsp-client.test.ts::push diagnostics handles publication racing with didOpen without pull probing",
+    "test/lsp-client.test.ts::push diagnostics ignores stale versions after document change",
+  ],
+});

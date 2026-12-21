@@ -2,21 +2,26 @@ import { Debt, Node } from "../_meta.ts";
 import { access, inspect, maintain, reuse_directory, see_activity, tools } from "../requirements/product.ts";
 import { SourcePart } from "../types.ts";
 
-export const connection = new SourcePart({
-  summary: "Compose the single process, validate configuration and own HTTP, authorization, transport sessions and shutdown.",
-  files: ["mcp-shell.ts", "src/main.ts", "src/config.ts"],
-  directories: ["src/http", "src/auth", "src/mcp", "src/runtime"],
-  satisfies: [access],
-});
-export const workspace = new SourcePart({
-  summary: "Resolve Shell IDs, assemble bootstrap instructions and register tools that work in the requested checkout.",
-  files: ["src/shell.ts", "src/shell-store.ts", "src/skills.ts"], directories: ["src/tools"],
-  satisfies: [tools, reuse_directory],
-});
 export const execution = new SourcePart({
   summary: "Coordinate host files, command lookup and child processes, including language servers and interactive terminals.",
   files: ["src/command-path.ts"], directories: ["src/host", "src/lsp", "src/terminal", "bin"],
   satisfies: [tools],
+  text: [
+    "src/lsp/connection.ts owns child stdio and JSON-RPC; src/lsp/client.ts builds document and feature semantics on that port.",
+    "The MCP-facing selector, reusable client manager and workspace-edit adapter are in src/tools/lsp.ts.",
+    "src/terminal needs host process coordination and command policy, not the MCP, tool or observability modules.",
+    "The manager owns the registry of Shell-scoped terminals and sweep; each terminal owns its child, busy state and deadline.",
+    "The transcript owns decoding and cursor position without timers; prompt waiting owns the clock; keys map names to bytes.",
+  ],
+});
+export const workspace = new SourcePart({
+  summary: "Resolve Shell IDs, assemble bootstrap instructions and register tools that work in the requested checkout.",
+  files: ["src/shell.ts", "src/shell-store.ts", "src/skills.ts"], directories: ["src/tools"],
+  depends_on: [execution], satisfies: [tools, reuse_directory],
+  text: [
+    "Adapters in src/tools call host implementations and record through the injected recorder, not through HTTP.",
+    "The shared invocation gate uses the basic drain primitive in src/runtime; the Shell store itself does not import tools or the activity reader.",
+  ],
 });
 export const upstream = new SourcePart({
   summary: "Connect the optional upstream services configured at startup and expose their advertised tools.",
@@ -25,6 +30,26 @@ export const upstream = new SourcePart({
 export const observability = new SourcePart({
   summary: "Record tool activity and expose live and historical read models through the versioned read-only API.",
   directories: ["src/observability", "src/api", "src/contracts"], satisfies: [inspect, see_activity],
+  text: [
+    "The recorder feeds the store, running-activity service and live tracker.",
+    "The read path assembles those sources plus the Shell store in ObservabilityQuery; it does not call the MCP adapters.",
+    "Server and browser share only transport DTOs across the Web source boundary.",
+  ],
+});
+export const connection = new SourcePart({
+  summary: "Compose the single process, validate configuration and own HTTP, authorization, transport sessions and shutdown.",
+  files: ["mcp-shell.ts", "src/main.ts", "src/config.ts"],
+  directories: ["src/http", "src/auth", "src/mcp", "src/runtime"],
+  depends_on: [workspace, execution, upstream, observability], satisfies: [access],
+  text: [
+    "mcp-shell.ts enters src/main.ts: load configuration, await createApp, then bind the listener.",
+    "The entry point owns process signals; tools do not select the listener or authorize clients.",
+    "src/http/app.ts is the composition root.",
+    "Its stores, invocation gate, recorder, mutation coordinator, process supervisor and upstream set live across MCP sessions.",
+    "The same skill catalog, LSP manager and terminal registry reach every session; tests may supply these three.",
+    "src/mcp/routes.ts dispatches POST, GET and DELETE at /mcp.",
+    "The session manager pairs each initialized transport with its own MCP server; that server wires the local tool adapters and upstream registrations, not a second set of application services.",
+  ],
 });
 export const console_ui = new SourcePart({
   summary: "Present the API's activity records and updates in the bundled Web Console.",

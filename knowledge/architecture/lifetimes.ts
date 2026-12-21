@@ -13,6 +13,7 @@ export const reconnect_or_restart = new Scenario({
     "Client logical-session hints group activity records; they do not identify the transport or own its Shells.",
     "A Shell is a database row (integer shell_id, directory, creation time), not a child process.",
     "Distinct IDs can name the same directory.",
+    "MCP exposes no list or close operation for Shells.",
     "Reopening the same store restores the directory handles, not program state.",
     "The application, not the transport, owns the terminal registry.",
     "terminal_list resolves by Shell; terminal_send and terminal_close need that shell_id and terminal_id.",
