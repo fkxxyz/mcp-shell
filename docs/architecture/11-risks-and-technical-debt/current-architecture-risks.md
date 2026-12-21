@@ -374,18 +374,6 @@ Control: keep each Shell row compact and use indexed point lookup by ID so runti
 - **Exit criteria:** an escalated terminal leaves no descendant of its session.
 - **Priority:** low; it requires either a program that defeats `SIGHUP` or a shell the agent exits while jobs still run. Leaving jobs behind after `exit` matches ordinary shell behavior, and an agent can `kill` them before exiting.
 
-## Test Support Has No Shared Fixtures or Written Conventions
-
-- **Root cause:** the test directory has no shared fixture layer for application configuration and no written conventions, so each file rebuilds its own scaffolding and new tests infer the style from neighbors.
-- **Primary cost dimension:** maintainability and verification lifecycle.
-- **Current cost:** a new configuration field required the same edit in nine test files, because only the remote-mode factory is shared. Small helpers (process liveness, polling, fake clocks) were re-implemented per file; some are now shared in `test/helpers.ts`, others are not. Behaviors such as busy, exited, close, and redaction are proved at fake-runtime, adapter, and real-PTY layers without a recorded decision about which proof is primary. Conventions a new test must follow (flat `test/*.test.ts` naming, non-test helper files, skipping when an optional backend is missing) are discoverable only by reading existing tests.
-- **Evidence:** the interactive terminal change touched every file that builds an `AppConfig` literal; its own tests initially duplicated polling and liveness helpers and contained fixed sleeps that were later replaced by observable conditions.
-- **Reachable better state:** a shared local-mode configuration factory, a short testing-conventions note reachable from the project entry point, and a stated primary proof per important invariant when a feature adds proof layers.
-- **Governing constraint:** keep distinct proofs for genuinely different boundaries (an adapter contract versus a real PTY); retire overlap only when another proof fully covers the risk.
-- **Scope discovery:** `test/helpers.ts`, every test building `LocalAppConfig` or `RemoteAppConfig`, fake clocks and fake processes, and the terminal proof layers.
-- **Exit criteria:** adding a configuration field edits one fixture; a new contributor can find the testing conventions from `AGENTS.md`.
-- **Priority:** low.
-
 ## Numeric Configuration Silently Falls Back to Defaults
 
 - **Root cause:** `parsePositiveInteger` returns the default for any invalid value, whereas other settings such as `MODE` and `PUBLIC_BASE_URL` fail startup with a message.

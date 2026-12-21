@@ -82,6 +82,16 @@ export const engineering = new SourcePart({
   satisfies: [maintain],
   text: "npm run build produces both release artifacts; npm start runs the compiled Node entry point without a TypeScript or Vite watcher.",
 });
+export const local_test_config_fixtures = new Debt({
+  summary: "Local integration fixtures repeat their common application configuration.",
+  concerns: [engineering],
+  text: [
+    "Local application fixtures repeat the command directories, state paths and terminal defaults; test/helpers.ts already shares the remote configuration, polling and process-liveness helpers.",
+    "These copies make changes to common fields touch otherwise unrelated tests; tool history retention, unused command paths and upstream inputs vary by scenario.",
+    "Pay this when a shared local configuration field next changes in several fixtures.",
+    "Close when common local setup has one definition and scenario overrides stay explicit; keep the fake terminal backend, tool adapter and real PTY proofs separate where they establish different facts.",
+  ],
+});
 export const service = new Node({
   summary: "One Node process on the owner's host serves MCP, its read API and the optional same-origin console assets.",
   runs: [connection, workspace, execution, upstream, observability],
