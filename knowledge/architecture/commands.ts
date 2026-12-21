@@ -1,5 +1,5 @@
 import { Decision, Rejected, Scenario } from "../_meta.ts";
-import { work_in_shell } from "../requirements/files.ts";
+import { bounded_search, work_in_shell } from "../requirements/files.ts";
 import { tools } from "../requirements/product.ts";
 import { startup } from "./access.ts";
 import { connection, execution, workspace } from "./map.ts";
@@ -16,11 +16,33 @@ export const search_order = new Decision({
     "Reapplying this order to a supported child's environment does not accumulate prefixes.",
     "One-shot bash and interactive terminals start in the selected Shell directory.",
     "Terminals additionally set TERM=dumb and PAGER=cat.",
-    "The operator instructions for bounded repository search commands are in bin/README.md.",
   ],
   tests: [
     "test/command-path.test.ts::applyCommandPath pins user and repo bins before the existing PATH",
     "test/command-path.test.ts::applyCommandPath is idempotent",
+  ],
+});
+
+export const repository_search = new Scenario({
+  summary: "Bound file searches by default without cutting off an ordinary stream filter waiting for its producer.",
+  involves: [execution, search_order], serves: [work_in_shell], see: [bounded_search],
+  text: [
+    "The repository's rg, grep, find and fd frontends share a wrapper.",
+    "It skips its own directory when resolving the underlying command on PATH; a missing command or timeout utility yields status 127 and MCP_SEARCH_ERROR.",
+    "File searches get 200 ms of wall time before TERM, then 50 ms before KILL if necessary.",
+    "Output already written is retained.",
+    "On status 124 the wrapper adds MCP_SEARCH_TIMEOUT; otherwise it forwards the exit status.",
+    "Narrow the directory or pattern first.",
+    "If a broad or slow scan is still necessary, state the path, the reason and why a narrower search cannot answer the question.",
+    "Get the user's explicit permission before requesting an unbounded run; the wrapper consumes its own --unsafe argument rather than passing it to the search tool.",
+    "A normal pipeline feeding grep or rg can wait for its producer without a file-search deadline.",
+    "With ordinary one-shot shell stdin on /dev/null the default deadline applies; find and fd do not have a stream-filter exception.",
+    "This default limits accidental host I/O.",
+    "It neither authorizes access to files nor confines the trusted Shell.",
+  ],
+  tests: [
+    "test/search-wrapper.test.ts::search wrapper strips --unsafe and bypasses the time budget",
+    "test/search-wrapper.test.ts::grep and rg reading from a pipe bypass the time budget, other commands do not",
   ],
 });
 

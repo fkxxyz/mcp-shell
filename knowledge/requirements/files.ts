@@ -16,3 +16,8 @@ export const precise_edit = new Criterion({
     "test/basic-local-tools.test.ts::edit rejects fuzzy, duplicate, overlapping, and no-op replacements",
   ],
 });
+
+export const bounded_search = new Criterion({
+  summary: "A slow repository search stops with partial results and a diagnostic so the caller can narrow its scope before retrying.",
+  of: work_in_shell, tests: ["test/search-wrapper.test.ts::search wrapper terminates commands that exceed the 200ms budget"],
+});

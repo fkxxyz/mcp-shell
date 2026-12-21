@@ -12,6 +12,5 @@ export const operator_manual = prose("Installation, connection modes and day-to-
 export const project_guide = prose("Engineering and operation details not yet migrated", "docs/project-operations.md");
 export const design_views = prose("Architecture views and their navigation metadata", "docs/architecture", [1, 2, 3, 4, 6, 8, 9, 10, 11, 12]);
 export const view_system = prose("How the existing architecture navigator governs its views", "ARCHITECTURE-DOCUMENTATION-SYSTEM.md");
-export const commands = prose("Repository command wrappers and their operator-facing rules", "bin/README.md");
 export const documents = new Guide({ title: "Detailed and not-yet-migrated documents", summary: "Find the legacy source for an operating or design question.", when: working });
-export const routes = new Section({ summary: "Read by purpose", of: documents, items: [operator_manual, project_guide, design_views, view_system, commands] });
+export const routes = new Section({ summary: "Read by purpose", of: documents, items: [operator_manual, project_guide, design_views, view_system] });
