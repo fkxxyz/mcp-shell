@@ -25,13 +25,7 @@ facets:
 
 ## Browser Entry
 
-1. The browser requests `/console/` over the same public HTTPS origin and listener used by mcp-shell.
-2. The Web Basic Auth middleware challenges missing or invalid credentials.
-3. After successful HTTP Basic authentication, Express serves the built React SPA.
-4. The browser opens `/api/v1/activity/stream` on the same origin; browser-managed Basic credentials authenticate the request in remote mode.
-5. No MCP OAuth access token is exposed to the activity JavaScript application.
-
-The Web credential authorizes `/console/*` and read-only `/api/v1/*`; it never authorizes `/mcp`. The API is a first-class interface rather than a browser-owned implementation detail, so external monitors may instead use `OBSERVABILITY_TOKEN` in remote mode. Local mode follows the loopback trust boundary.
+The optional same-origin SPA and its direct links are described by `architecture.console.application`. The browser opens the public activity stream as a reader, not an MCP client (see `architecture.observation.public_api`).
 
 ## Live Feed Establishment
 

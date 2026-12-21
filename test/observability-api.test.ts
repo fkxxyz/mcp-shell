@@ -49,7 +49,8 @@ test("Web Console remains independently Basic-authenticated", async (t) => {
 
   const page = await fetch(ctx.baseUrl + "/console/", { headers: { authorization: BASIC } });
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /mcp-shell/);
+  const shell = await page.text();
+  assert.match(shell, /mcp-shell/);
   assert.equal(page.headers.get("cache-control"), "no-store");
 
   const csp = page.headers.get("content-security-policy") ?? "";
@@ -58,8 +59,14 @@ test("Web Console remains independently Basic-authenticated", async (t) => {
   assert.match(csp, /frame-ancestors 'none'/);
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
 
-  const deepLink = await fetch(ctx.baseUrl + "/console/shells/42", { headers: { authorization: BASIC } });
-  assert.equal(deepLink.status, 200);
+  for (const path of ["/console/shells/42", "/console/tool-calls/example", "/console/workspaces?cwd=%2Fdemo"]) {
+    const entry = await fetch(ctx.baseUrl + path, { headers: { authorization: BASIC } });
+    assert.equal(entry.status, 200, path);
+    assert.equal(entry.headers.get("cache-control"), "no-store", path);
+    assert.equal(await entry.text(), shell, path);
+  }
+  const api = await fetch(ctx.baseUrl + "/api/v1/activity");
+  assert.match(api.headers.get("content-type") ?? "", /application\/json/);
 
   const asset = await fetch(ctx.baseUrl + "/console/assets/app-test.js", { headers: { authorization: BASIC } });
   assert.equal(asset.status, 200);
@@ -67,6 +74,7 @@ test("Web Console remains independently Basic-authenticated", async (t) => {
 
   const missingAsset = await fetch(ctx.baseUrl + "/console/assets/missing.js", { headers: { authorization: BASIC } });
   assert.equal(missingAsset.status, 404);
+  assert.notEqual(await missingAsset.text(), shell);
 });
 
 test("remote observability API is absent without a read credential", async (t) => {

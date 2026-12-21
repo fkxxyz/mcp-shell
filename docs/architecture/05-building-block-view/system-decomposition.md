@@ -144,13 +144,7 @@ The activity projection groups calls by Shell root `cwd` while preserving `shell
 
 The read-only Observability API is served from `/api/v1/*` on the existing application listener. In local mode it follows the loopback-only trust boundary and is mounted without another credential. In remote mode it is mounted when `OBSERVABILITY_TOKEN` or `WEB_PASSWORD` supplies read authority; it accepts the dedicated Bearer token and configured Web Basic credential. Neither authorizes `/mcp`.
 
-The Web Console SPA is served independently from `/console/*` when `WEB_PASSWORD` is configured. `GET /` then provides an unauthenticated, non-cacheable `302` convenience redirect to `/console/`; when the Web Console is disabled, the root remains unmounted. The browser consumes the same `/api/v1/*` contract as external monitors and scripts.
-
-`web/src/app/` owns application composition and routing; `web/src/features/` owns feature behavior; route modules compose feature pages; `web/src/lib/` contains narrow browser infrastructure. Components stay feature-local until demonstrated cross-feature reuse.
-
-The backend activity policy owns the five-minute active/deadline semantics. The framework-independent browser Activity model owns only stable ACTIVE/EARLIER ordering and uses server-provided `active_until` for local expiry. TanStack Query owns paged reads; completed SSE events invalidate affected Shell/workspace queries.
-
-Production serves Vite's content-hashed assets from `dist/web/` and the compiled server from `dist/server/`. SPA fallback is limited to `/console`; missing assets, API paths, MCP paths, and OAuth paths never fall through to `index.html`.
+The optional browser app is explained in `architecture.console.application`; `architecture.console.navigation` separates route state, request results and live projection. Browser-specific code stays in `web/`.
 
 ## Dependency Direction
 

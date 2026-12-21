@@ -22,7 +22,7 @@ The MCP server exposes application-owned file and shell tools, a structured patc
 - `src/upstream/`: query `bun knowledge/main.ts area upstream` for discovery, shared connections and invocation semantics.
 - `src/host/` contains narrow cross-tool host mechanisms for path resolution, structured file-mutation coordination, and supervised child-process lifecycle. `ProcessSupervisor` tracks any `SupervisedProcess` (including PTY terminals) and owns the single graceful-signal, wait, `SIGKILL` termination ladder.
 - For Shell, session and terminal ownership on reconnect or restart, run `bun knowledge/main.ts show architecture.lifetimes.reconnect_or_restart`. For interactive input and output, run `bun knowledge/main.ts show architecture.terminal.turn`; for waits and cancellation, query `architecture.terminal.wait_outcome`.
-- `web/` is the React + TypeScript Web Console built by Vite. TanStack Router owns routes, TanStack Query owns request-derived server state, and the Activity feature keeps SSE/live ordering logic feature-local.
+- For the bundled console, open `bun knowledge/main.ts area console_ui`; its application and navigation objects cover serving, request state and live projection.
 - `docs/architecture/` contains architecture Views and navigation/governance metadata.
 - `archdoc.ts` is the architecture documentation navigator and structural validator.
 - Express handles HTTP routes and form/JSON parsing.
