@@ -78,6 +78,7 @@ export const connection = new SourcePart({
     "mcp-shell.ts enters src/main.ts: load configuration, await createApp, then bind the listener.",
     "The entry point owns process signals; tools do not select the listener or authorize clients.",
     "src/http/app.ts composes the Express application and configures its JSON and form body parsers.",
+    "Connection-mode policy belongs in configuration, listener selection and HTTP composition; mode changes alone do not change MCP session or tool contracts.",
     "Its stores, invocation gate, recorder, mutation coordinator, process supervisor and upstream set live across MCP sessions.",
     "The same skill catalog, LSP manager and terminal registry reach every session; tests may supply these three.",
     "src/mcp/routes.ts dispatches POST, GET and DELETE at /mcp.",

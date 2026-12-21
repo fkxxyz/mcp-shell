@@ -7,7 +7,8 @@ export const reconnect_or_restart = new Scenario({
   summary: "Recover the right handle: a transport session, a Shell directory and a running terminal have different lifetimes.",
   involves: [connection, workspace, execution], serves: [reuse_directory, continue_program],
   text: [
-    "An MCP client initializes a Streamable HTTP transport session, then addresses it by mcp-session-id across requests, including tool calls.",
+    "Only an initialize POST without a session ID can open a Streamable HTTP session; ordinary calls name the existing session with mcp-session-id.",
+    "An ordinary POST without a valid transport session is rejected instead of opening one.",
     "Ending the transport removes its session, not the Shell or terminal.",
     "After server restart initialize again; transport IDs are not persisted.",
     "Client logical-session hints group activity records; they do not identify the transport or own its Shells.",
