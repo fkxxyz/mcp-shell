@@ -7,6 +7,7 @@ export const execution = new SourcePart({
   files: ["src/command-path.ts"], directories: ["src/host", "src/lsp", "src/terminal", "bin"],
   satisfies: [tools],
   text: [
+    "Cross-tool path resolution and file-mutation coordination live in src/host/paths.ts and src/host/file-mutation-coordinator.ts.",
     "src/lsp/connection.ts owns child stdio and JSON-RPC; src/lsp/client.ts builds document and feature semantics on that port.",
     "The MCP-facing selector, reusable client manager and workspace-edit adapter are in src/tools/lsp.ts.",
     "src/terminal needs host process coordination and command policy, not the MCP, tool or observability modules.",
@@ -20,6 +21,7 @@ export const workspace = new SourcePart({
   depends_on: [execution], satisfies: [tools, reuse_directory],
   text: [
     "Adapters in src/tools call host implementations and record through the injected recorder, not through HTTP.",
+    "src/tools/basic.ts registers read, write, edit and bash from src/tools/basic; src/tools/apply-patch.ts owns structured patching.",
     "The shared invocation gate uses the basic drain primitive in src/runtime; the Shell store itself does not import tools or the activity reader.",
   ],
 });
@@ -75,11 +77,11 @@ export const connection = new SourcePart({
   text: [
     "mcp-shell.ts enters src/main.ts: load configuration, await createApp, then bind the listener.",
     "The entry point owns process signals; tools do not select the listener or authorize clients.",
-    "src/http/app.ts is the composition root.",
+    "src/http/app.ts composes the Express application and configures its JSON and form body parsers.",
     "Its stores, invocation gate, recorder, mutation coordinator, process supervisor and upstream set live across MCP sessions.",
     "The same skill catalog, LSP manager and terminal registry reach every session; tests may supply these three.",
     "src/mcp/routes.ts dispatches POST, GET and DELETE at /mcp.",
-    "The session manager pairs each initialized transport with its own MCP server; that server wires the local tool adapters and upstream registrations, not a second set of application services.",
+    "The session manager gives each initialized SDK Streamable HTTP transport its own MCP server; that server wires local and upstream tools, not a second set of application services.",
   ],
 });
 export const positional_runtime_wiring = new Debt({

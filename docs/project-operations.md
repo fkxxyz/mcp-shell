@@ -8,25 +8,8 @@ The MCP server exposes application-owned file and shell tools, a structured patc
 
 ## Architecture
 
-- `mcp-shell.ts` is a compatibility entry point that delegates to `src/main.ts`.
-- `src/main.ts` is the composition root and process lifecycle entry point.
-- `src/config.ts` loads and validates runtime configuration.
-- `src/http/app.ts` assembles the Express application and owns application-level cleanup.
 - `src/auth/` contains OAuth protocol logic, static client-registration loading, client-bound token state, bearer middleware, and HTTP routes.
-- `src/mcp/` contains MCP server construction, Streamable HTTP session management, and MCP routes.
 - `src/api/` owns the versioned read-only Observability API and its remote read-credential boundary.
-- `src/observability/` owns the unified tool-call lifecycle, durable completed-call history plus independent latest Shell activity, backend active policy, bounded live activity projection, and observability read models.
-- `src/contracts/` owns shared JSON/SSE DTO shapes for the versioned Observability API without exposing backend implementation objects.
-- `src/tools/` contains modular MCP registrations and tool adapters. `basic.ts` registers application-owned `read`, `write`, `edit`, and `bash` implementations under `src/tools/basic/`; `apply-patch.ts` owns structured patching, while `lsp.ts` owns LSP server/config selection, reusable-client management, workspace-edit application, formatting, and MCP presentation.
-- `src/lsp/` contains the reusable LSP runtime boundaries: `connection.ts` owns stdio/JSON-RPC lifecycle, while `client.ts` owns initialization, capabilities, document synchronization, feature requests, and diagnostics convergence.
-- `src/upstream/`: query `bun knowledge/main.ts area upstream` for discovery, shared connections and invocation semantics.
-- `src/host/` contains narrow cross-tool host mechanisms for path resolution, structured file-mutation coordination, and supervised child-process lifecycle. `ProcessSupervisor` tracks any `SupervisedProcess` (including PTY terminals) and owns the single graceful-signal, wait, `SIGKILL` termination ladder.
-- For Shell, session and terminal ownership on reconnect or restart, run `bun knowledge/main.ts show architecture.lifetimes.reconnect_or_restart`. For interactive input and output, run `bun knowledge/main.ts show architecture.terminal.turn`; for waits and cancellation, query `architecture.terminal.wait_outcome`.
-- For the bundled console, open `bun knowledge/main.ts area console_ui`; its application and navigation objects cover serving, request state and live projection.
-- `docs/architecture/` contains architecture Views and navigation/governance metadata.
-- `archdoc.ts` is the architecture documentation navigator and structural validator.
-- Express handles HTTP routes and form/JSON parsing.
-- `@modelcontextprotocol/sdk` implements the MCP server and Streamable HTTP transport.
 - OAuth authorization codes, access tokens, and refresh tokens are held in memory and persisted to `~/.mcp-shell/state.json` using atomic rename. Remote OAuth clients are configured in `~/.mcp-shell/oauth-clients.yaml`; client secrets stay out of the process environment. The config and state directory/files are created with restrictive permissions.
 - Persisted OAuth tokens remain valid across restart while their client registration remains configured.
 
