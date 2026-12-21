@@ -224,6 +224,8 @@ Relationships are recorded before valid Shell tool execution, including tools th
 
 Activity state is saved independently of full call payloads. Payload setup or write failure does not prevent activity queries. Activity database/read/write failure returns `503 activity_unavailable` for activity queries and remains degraded until process restart; original host-tool results are preserved. Schema v4 automatically backfills relationships from retained historical calls carrying both client identity fields before history retention runs. Previously evicted or unidentified relationships cannot be reconstructed from that history.
 
+A successful activity or history response does not prove all completed calls were recorded. See `bun knowledge/main.ts show architecture.history.storage_degradation_recovery` for the remaining recording and recovery gap.
+
 Useful endpoints include:
 
 ```text

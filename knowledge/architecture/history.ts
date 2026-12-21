@@ -55,6 +55,22 @@ export const reopen = new Scenario({
   ],
 });
 
+export const storage_degradation_recovery = new Debt({
+  summary: "Readable activity and retained-call pages do not show whether history persistence missed completed calls.",
+  concerns: [observability, storage],
+  text: [
+    "Payload setup or writes can fail while the activity store and call index remain readable.",
+    "Activity-store failures have their own `503 activity_unavailable` response.",
+    "A successful page lists indexed calls, not the calls that should have been recorded.",
+    "A call detail's `410 tool_call_payload_unavailable` describes one known call, not the coverage of a time span.",
+    "A later successful write can resume recording without filling the gap.",
+    "A failed initialization is a separate case and does not retry in the same process.",
+    "Pay this before operators rely on retained history as a complete record of calls within the retention window.",
+    "Close when a synthetic startup or write failure produces a documented, externally observable distinction between readable results and incomplete recording without changing original tool outcomes.",
+    "Verify that the recovery procedure makes new writes observable after repair and any required restart, and identifies any missed interval instead of claiming it was restored.",
+  ],
+});
+
 export const schema_upgrade_recovery = new Debt({
   summary: "Restoring an earlier release may leave it unable to open the upgraded observability database.",
   concerns: [observability, engineering],

@@ -113,20 +113,6 @@ Control: store logs under owner-controlled local paths with restrictive permissi
 - **Exit criteria:** supported status-only consumers can authenticate without full retained-payload read authority; the access matrix and negative security tests enforce that distinction.
 - **Priority:** medium when distributing tokens to separate monitoring systems; currently an acknowledged least-privilege gap, not evidence of a security incident.
 
-## Observability Storage Degradation Lacks an Explicit API and Recovery Contract
-
-- **Root cause:** the process-local Activity projection can keep serving live state during history-store failure, but durable latest-Shell-event continuity and historical call reads still share `ObservabilityStore` initialization/persistence. The external API does not expose one explicit model of which observability capabilities remain available or how they recover.
-- **Primary cost dimension:** diagnosis and monitoring reliability.
-- **Current cost:** a failed `history.db` initialization or later write can leave current running/recent activity available while retained history and post-restart Shell active continuity are unavailable or stale. API consumers may see inconsistent availability or generic failures without being able to distinguish live success from degraded durability.
-- **Evidence:** the Observability API work added `shell_activity` to the same SQLite metadata transaction as complete calls, preserved best-effort recorder semantics, and continued to initialize the store once per process with restart as retry boundary. It did not add a structured degraded-state API or external recovery/health contract. During 2026-10-08 client-identity development, a SQL placeholder mismatch caused store initialization to fail while the MCP tools still executed; tests detected failed history API reads. The local SQL defect was corrected, but the generic partial-health mechanism remains.
-- **Cost mechanism:** partial service health is implicit across runtime memory and durable storage; monitors lack a stable way to detect and report incomplete durability, and operators must infer the failure from logs or endpoint-specific symptoms.
-- **Reachable better state:** document which read models work without durable storage and expose the minimum useful explicit degradation signal plus recovery procedure. Separate persistence failure domains only if measurements or incidents show that isolation would materially reduce impact.
-- **Governing constraint:** read clients can distinguish authoritative currently available activity from missing/stale durable history and can diagnose loss of restart continuity without assuming a successful HTTP response implies complete observability health.
-- **Scope discovery:** include startup migration, SQLite failure/recovery, `ToolCallRecorder` best-effort persistence, `ActivityTracker` bootstrap, query fallback, HTTP errors, direct Shell status, SSE/polling, restart behavior, logs, and operator recovery steps.
-- **Repair direction:** define failure modes and test one degraded startup/write path before selecting minimal health/status semantics. Do not create a second SQLite database or generic service-health framework merely because two semantic lifetimes share storage.
-- **Exit criteria:** an intentionally failed observability-store initialization or write yields a documented and testable external degradation signal, live/recent behavior remains appropriately isolated, and restart/recovery expectations are explicit.
-- **Priority:** medium for failure visibility because the degraded pathway has been exercised; separating storage remains unjustified without production evidence. Do not close this debt merely because the offending SQL statement was fixed.
-
 ## Search Wrappers Can Be Bypassed Deliberately
 
 User overrides are higher precedence than repository wrappers and `--unsafe` disables the search budget.
