@@ -18,14 +18,14 @@ export const reconnect_or_restart = new Scenario({
     "Reopening the same store restores the directory handles, not program state.",
     "The application, not the transport, owns the terminal registry.",
     "terminal_list resolves by Shell; terminal_send and terminal_close need that shell_id and terminal_id.",
-    "Application shutdown stops supervised terminals; a fresh registry has none to reattach.",
+    "Application shutdown stops supervised terminals; after restart the fresh registry lists none and rejects old IDs as terminal_not_found.",
     "No transcript replay across restart is promised.",
   ],
   tests: [
     "test/terminal-tools.test.ts::reinitializing MCP retains the Shell and its running terminal",
     "test/shell.test.ts::shell IDs persist and increase across store reopen",
     "test/session-activity.test.ts::only a resolved Shell is linked by a failed invocation",
-    "test/terminal-manager.test.ts::a closing manager refuses new terminals and the supervisor hangs up running ones",
+    "test/terminal-manager.test.ts::shutdown stops running terminals and a fresh manager rejects their old IDs",
   ],
 });
 
@@ -38,12 +38,14 @@ export const terminal_expiry = new Scenario({
     "Program output alone does not extend the deadline.",
     "One five-second sweep runs while records exist; the default idle period is 1800 seconds and overrides are positive, up to the larger of the configured default and 24 hours.",
     "TERMINAL_MAX_COUNT bounds running and retained records together (default eight); when full, evict the oldest exited record or refuse a new start.",
-    "On a sweep after expiry the manager stops the process and retains its exited record for five minutes, subject to explicit close or capacity eviction.",
+    "On a sweep after expiry, stop the process with end reason idle_timeout; unread output stays available until retention ends on a later sweep, explicit close or capacity eviction.",
+    "Exit retention is five minutes, separate from the idle deadline.",
     "Separately, the activity display uses running tool invocations and the time of the last Shell event.",
     "Its five-minute quiet window does not terminate a terminal or delete the durable Shell.",
   ],
   tests: [
     "test/terminal-manager.test.ts::late output after a timeout is delivered by the next call as carried_over",
+    "test/terminal-manager.test.ts::idle terminals are hung up and kept as exited records until retention ends",
     "test/terminal-manager.test.ts::a terminal with a wait in progress is never idle, and sends restart the idle clock",
     "test/activity-policy.test.ts::activity presence expires exactly at the five-minute boundary",
   ],

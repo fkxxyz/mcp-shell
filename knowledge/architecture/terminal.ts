@@ -41,7 +41,9 @@ export const ready = new Decision({
   ],
   tests: [
     "test/terminal-prompt-wait.test.ts::ready requires the tail to match and the stream to stay quiet for quiet_ms",
+    "test/terminal-prompt-wait.test.ts::echoed input is excluded, so the echo alone is not a prompt",
     "test/terminal-prompt-wait.test.ts::an unlocatable echo falls back to sendStart and requires a line break",
+    "test/terminal-prompt-wait.test.ts::prompt-like text in the middle of output does not match",
     "test/terminal-prompt-wait.test.ts::with nothing sent, leftover undelivered text satisfies the rule immediately",
     "test/terminal-pty.test.ts::python: REPL prompts, multi-line blocks, UTF-8 output, and exit",
   ],
@@ -64,6 +66,7 @@ export const turn = new Scenario({
   tests: [
     "test/terminal-tools.test.ts::start, send, list, and close follow the documented result shape",
     "test/terminal-transcript.test.ts::cleaner holds escapes split at every byte boundary until they complete",
+    "test/terminal-transcript.test.ts::transcript keeps stable absolute offsets and drops old text beyond its bound",
     "test/terminal-transcript.test.ts::delivery cursor advances on consume and survives truncation",
     "test/terminal-pty.test.ts::bash: prompt, echo, environment, and working directory",
   ],

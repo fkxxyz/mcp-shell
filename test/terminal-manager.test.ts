@@ -307,9 +307,9 @@ test("close of an exited terminal returns its unread output without signalling",
   assert.equal(terminal.endReason, "process_exit");
 });
 
-test("a closing manager refuses new terminals and the supervisor hangs up running ones", async () => {
+test("shutdown stops running terminals and a fresh manager rejects their old IDs", async () => {
   const { manager, ptys, processes } = setup();
-  await startShell(manager, ptys);
+  const { terminal } = await startShell(manager, ptys);
 
   manager.close();
   const refused = await manager.start(1, "/work", { command: "x", ...READY }).catch((caught) => caught);
@@ -317,6 +317,11 @@ test("a closing manager refuses new terminals and the supervisor hangs up runnin
   await processes.close();
   assert.deepEqual(ptys[0].kills, ["SIGHUP"]);
   assert.equal(ptys.length, 1);
+
+  const { manager: fresh } = setup();
+  assert.deepEqual(fresh.list(1), []);
+  await assert.rejects(fresh.send(1, terminal.id, { timeout: 0 }),
+    (error) => error instanceof TerminalError && error.code === "terminal_not_found");
 });
 
 test("an unavailable manager reports itself so tools are not registered", async () => {
