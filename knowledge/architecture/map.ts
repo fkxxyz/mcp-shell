@@ -23,6 +23,17 @@ export const workspace = new SourcePart({
     "The shared invocation gate uses the basic drain primitive in src/runtime; the Shell store itself does not import tools or the activity reader.",
   ],
 });
+export const language_server_adapter_responsibilities = new Debt({
+  summary: "The LSP tool adapter mixes server selection, shared client lifetime, workspace edits and MCP presentation.",
+  concerns: [execution, workspace],
+  text: [
+    "The stdio connection and protocol client already have separate owners; application startup and shutdown own the shared manager, but its implementation sits beside tool registration in src/tools/lsp.ts.",
+    "Changing discovery or launch, client reuse, workspace edits, or result formatting still exposes maintainers to unrelated logic in that adapter.",
+    "Pay this when a change in one of those responsibilities requires reading or editing the others; module size alone is not a reason to split.",
+    "Close when representative changes stay within their responsibility while preserving the shared client lifetime, coordinated workspace edits and tool results.",
+    "The launch fixture exercises project-level Pi-style configuration; support or removal of project and user configuration inputs is a separate decision.",
+  ],
+});
 export const upstream = new SourcePart({
   summary: "Connect the optional upstream services configured at startup and expose their advertised tools.",
   directories: ["src/upstream"], satisfies: [tools],
