@@ -259,20 +259,6 @@ Control: clients must reinitialize MCP sessions after reconnect. Do not infer MC
 - **Exit criteria:** the Windows-specific command-resolution tests execute successfully on a real Windows environment in the required verification path, or the supported-platform contract is explicitly narrowed and the obsolete Windows-specific implementation/proofs are retired.
 - **Priority:** low; the core split-authority defect is fixed and Linux behavior is covered, while the residual risk is limited to an unproven platform path whose product-support importance has not yet been established.
 
-## Standalone Shutdown Has No Self-Owned Hard Deadline
-
-- **Root cause:** application shutdown has graceful admission/drain/escalation phases but delegates the final non-convergence bound entirely to an external service manager.
-- **Primary cost dimension:** operability and recovery.
-- **Current cost:** the recommended systemd deployment eventually kills a stuck process, but direct `npm start`/manual execution has no equivalent final deadline. A permanently stuck admitted request, in-process operation, or third-party promise can therefore prevent process exit indefinitely outside the supervised deployment.
-- **Evidence:** the shutdown design intentionally relies on `TimeoutStopSec` as the final whole-cgroup bound after the application's normal three-second tool grace and process escalation. No application-level final deadline covers the unsupported-but-common direct-run path.
-- **Cost mechanism:** graceful shutdown assumes every in-process await eventually settles. When that assumption fails, only deployments with a correctly configured external supervisor recover automatically.
-- **Reachable better state:** add one simple process-level maximum shutdown duration that emits a diagnostic and terminates non-converged standalone execution, while preserving systemd as the outer production cgroup authority. Avoid introducing phase-manager machinery unless future evidence requires it.
-- **Governing constraint:** every supported way of running mcp-shell has a finite shutdown bound; production supervision may enforce a stricter outer bound, but direct execution must not wait forever.
-- **Scope discovery:** include `src/main.ts`, HTTP close/drain behavior, invocation draining, LSP/process shutdown, durable-state flush ordering, CLI/manual execution, tests, and interaction with systemd's outer timeout.
-- **Repair direction:** implement one final deadline at the composition root with minimal policy. Do not make individual resources invent their own unrelated hard deadlines.
-- **Exit criteria:** an intentionally non-settling shutdown resource cannot keep a directly launched process alive indefinitely, the failure is diagnosed, normal graceful shutdown behavior remains unchanged, and systemd retains final production cgroup control.
-- **Priority:** low; supervised production already has a hard bound, so the residual cost is limited to direct/incorrectly supervised execution.
-
 ## Upstream Proxy Schema Pre-Validation Is Partial
 
 - **Root cause:** upstream tool schemas are converted with `fromJSONSchema`, which ignores keywords it does not model instead of rejecting them.

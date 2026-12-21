@@ -1,4 +1,4 @@
-import { Decision, Rejected, Scenario } from "../_meta.ts";
+import { Debt, Decision, Rejected, Scenario } from "../_meta.ts";
 import { finish_work } from "../requirements/shutdown.ts";
 import { connection, engineering, execution, observability, upstream, workspace } from "./map.ts";
 
@@ -16,7 +16,6 @@ export const supervised_stop = new Decision({
     "Installation verifies the rendered unit before replacing it and refuses to overwrite an unmanaged unit unless explicitly requested.",
     "The install command reloads the user manager but does not build, enable, start or restart the service.",
     "The service check verifies installed paths, manager reload state and effective shutdown settings, not readiness or restart policy.",
-    "A direct run without a service manager has no final application deadline if an in-process operation never settles.",
   ],
   tests: [
     "test/systemd-user-service.test.mjs::uses XDG_CONFIG_HOME for the user unit when configured",
@@ -46,6 +45,16 @@ export const drain = new Scenario({
     "test/upstream-proxy.test.ts::closing upstreams unblocks an in-flight proxied call during shutdown",
     "test/lsp-lifecycle.test.ts::each application runtime owns and closes only its LSP manager",
     "test/shutdown-process.test.ts::SIGTERM interrupts overdue tools, rejects new work, and exits cleanly",
+  ],
+});
+
+export const standalone_stop_deadline = new Debt({
+  summary: "A standalone run has no final deadline if orderly shutdown stalls while live work keeps the process open.",
+  concerns: [connection, supervised_stop],
+  text: [
+    "Invocation grace does not cap the later waits for admitted work and listener close.",
+    "Revisit when direct runs need unattended recovery from a stuck stop; supervised stops already have a separate service-manager bound.",
+    "Close when a controlled non-settling resource with a live handle produces a diagnostic and a bounded standalone failure exit, while normal drain and the external cgroup bound stay intact.",
   ],
 });
 
