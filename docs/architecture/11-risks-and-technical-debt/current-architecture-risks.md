@@ -374,18 +374,6 @@ Control: keep each Shell row compact and use indexed point lookup by ID so runti
 - **Exit criteria:** an escalated terminal leaves no descendant of its session.
 - **Priority:** low; it requires either a program that defeats `SIGHUP` or a shell the agent exits while jobs still run. Leaving jobs behind after `exit` matches ordinary shell behavior, and an agent can `kill` them before exiting.
 
-## Runtime Dependencies Are Passed Positionally Through Several Layers
-
-- **Root cause:** shared runtime resources (shell store, recorder, skills, mutation coordinator, process supervisor, LSP manager, terminal manager, upstream set) are threaded as separate positional parameters through `createApp`, `createMcpServer`, `McpSessionManager`, and `registerTools`, and `createApp` repeats the list for its startup probe and for the session manager.
-- **Primary cost dimension:** maintainability and change radius.
-- **Current cost:** each new runtime resource edits at least six source files and three long parameter lists; argument order is the only guard against swapping similarly typed resources.
-- **Evidence:** adding the terminal manager changed all four layers plus both argument lists in `createApp`; the LSP manager and upstream set previously did the same.
-- **Reachable better state:** one runtime dependency object created in `createApp` and passed to the MCP server and tool registration, so a new resource is added at its definition and its consumers.
-- **Governing constraint:** shared resources keep application-owned lifetime and a single construction site; the dependency object must not become a service locator that hides who uses what.
-- **Scope discovery:** `src/http/app.ts`, `src/mcp/session-manager.ts`, `src/mcp/server.ts`, `src/tools/index.ts`, every `register*Tool` signature, and tests that construct these classes directly.
-- **Exit criteria:** adding a resource touches its definition, its consumers, and one composition site.
-- **Priority:** low; the cost recurs once per new resource and the refactor is mechanical.
-
 ## Test Support Has No Shared Fixtures or Written Conventions
 
 - **Root cause:** the test directory has no shared fixture layer for application configuration and no written conventions, so each file rebuilds its own scaffolding and new tests infer the style from neighbors.

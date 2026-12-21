@@ -60,6 +60,17 @@ export const connection = new SourcePart({
     "The session manager pairs each initialized transport with its own MCP server; that server wires the local tool adapters and upstream registrations, not a second set of application services.",
   ],
 });
+export const positional_runtime_wiring = new Debt({
+  summary: "Shared tool dependencies are passed positionally through the startup probe, MCP sessions and tool registration.",
+  concerns: [connection, workspace],
+  text: [
+    "createApp supplies the same ordered dependencies to its startup probe and to McpSessionManager, which forwards them to createMcpServer and on to tool registration.",
+    "Adding a shared dependency changes signatures that only forward it and requires the probe and session paths to stay in sync.",
+    "Pay this when the shared dependency list next changes; keep application-owned lifetimes and make each tool's dependencies explicit rather than adding a service locator.",
+    "Close when startup and sessions share one assembly contract without repeating the dependency list, so adding a resource changes only its definition, composition and consumers.",
+  ],
+});
+
 export const console_ui = new SourcePart({
   summary: "Present the API's activity records and updates in the bundled Web Console.",
   directories: ["web"], depends_on: [observability], satisfies: [inspect],
