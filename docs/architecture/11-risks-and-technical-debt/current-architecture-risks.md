@@ -145,20 +145,6 @@ Control: clients must reinitialize MCP sessions after reconnect. Do not infer MC
 - **Exit criteria:** a representative upstream schema with an unsupported keyword is either rejected at startup or forwarded faithfully, and the converted schema is covered by a test.
 - **Priority:** low; the upstream still validates every call.
 
-## Upstream Transport-Failure Classification Is Coarse
-
-- **Root cause:** `isTransportFailure` treats every non-`McpError` `Error` as a dropped connection.
-- **Primary cost dimension:** availability and diagnosis.
-- **Current cost:** a non-transport error raised inside mcp-shell's proxy path would drop a healthy upstream connection and trigger a reconnect, while the message reports the upstream as unavailable.
-- **Evidence:** the classification is inferred from the code path, and no test injects a non-transport error. Repeated runs of the proxy tests passed, and the reconnect test is deterministic under current conditions.
-- **Cost mechanism:** the classifier relies on the absence of an SDK error type rather than the presence of a transport signal.
-- **Reachable better state:** classify only errors raised by the transport (connection refused, reset, closed stream, or session-expired status) as failures, and let other errors surface unchanged.
-- **Governing constraint:** a failed call must never be retried, and a healthy connection must not be discarded because of an unrelated error.
-- **Scope discovery:** `src/upstream/connection.ts`, the SDK transport error types it can observe, and the reconnect and timeout tests.
-- **Repair direction:** narrow the classifier after reproducing a non-transport error path; do not change reconnect behavior without evidence.
-- **Exit criteria:** an injected non-transport error leaves the connection in place, and an injected transport failure still triggers reconnect on the next call.
-- **Priority:** low until a concrete misclassification is observed.
-
 ## Tool-Name Authority Is Implicit in the SDK
 
 - **Root cause:** collision detection relies on `McpServer` rejecting duplicate tool names when a second registration is attempted.

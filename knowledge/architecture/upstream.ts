@@ -1,4 +1,4 @@
-import { Decision, Rejected, Scenario } from "../_meta.ts";
+import { Debt, Decision, Rejected, Scenario } from "../_meta.ts";
 import { use_tools } from "../requirements/upstreams.ts";
 import { connection, upstream } from "./map.ts";
 
@@ -39,15 +39,30 @@ export const call = new Scenario({
     "Pass arguments and caller cancellation to the shared client.",
     "Preserve tool error results.",
     "Text blocks share a 50 KiB UTF-8 payload budget plus a truncation notice; nontext and structured results are not covered by that budget.",
-    "A tooling error or request timeout is distinct from a lost transport.",
+    "Neither an upstream tool error result nor an SDK request timeout itself discards the client.",
     "On a classified disconnect discard that client; a later call can initialize a replacement.",
-    "Never replay the uncertain call: its upstream side effects may already have happened.",
+    "The proxy never resubmits the uncertain call because its upstream side effects may already have happened.",
     "Orderly shutdown rejects new calls and closes established upstream clients after invocation grace, releasing pending waits.",
     "A caller's timeout, cancellation or loss of response does not prove remote work was undone.",
   ],
   tests: [
     "test/upstream-proxy.test.ts::oversized upstream text is truncated with a notice",
+    "test/upstream-proxy.test.ts::upstream tool errors pass through as isError results",
+    "test/upstream-proxy.test.ts::a slow upstream call times out without retrying",
+    "test/upstream-proxy.test.ts::reconnects on the next call after the upstream restarts, without replaying the failed call",
     "test/upstream-proxy.test.ts::proxied calls are refused once the server stops accepting invocations",
     "test/upstream-proxy.test.ts::closing upstreams unblocks an in-flight proxied call during shutdown",
+  ],
+});
+
+export const transport_failure_classification = new Debt({
+  summary: "An untyped upstream SDK error is reported as a disconnect even without evidence that the connection was lost.",
+  concerns: [upstream],
+  text: [
+    "The proxy treats any Error other than McpError from the established client's call as a transport failure, while only ConnectionClosed qualifies among McpError codes.",
+    "An ordinary non-transport Error therefore reports the upstream as unavailable and discards an otherwise usable shared client, forcing the next independent call to reconnect.",
+    "An in-process fake reproduced the unnecessary reconnect, but its frequency in normal use is unknown.",
+    "Prioritize repair if a misclassification obscures diagnosis or causes unnecessary reconnects.",
+    "Close when a non-transport rejection keeps the client and remains distinguishable from connection loss, while a confirmed disconnect reconnects on the next independent call without replaying the failed call.",
   ],
 });
