@@ -1,0 +1,59 @@
+import { Decision, Rejected, Scenario } from "../_meta.ts";
+import { work_in_shell } from "../requirements/files.ts";
+import { maintain } from "../requirements/product.ts";
+import { execution, workspace } from "./map.ts";
+import { supervised_stop } from "./shutdown.ts";
+
+export const local_contract = new Decision({
+  summary: "Own the local read, write, edit and bash contracts instead of inheriting a coding-agent runtime.",
+  because: [work_in_shell, maintain],
+  options: [
+    new Rejected("Use a full coding-agent dependency or import its internals", "Agent, model and UI changes affect upgrades without serving these four operations; internal modules are not stable public exports."),
+    new Rejected("Vendor its implementation or keep two interchangeable backends", "An upstream fork or a second implementation multiplies the contract and tests without a second host backend to serve."),
+    new Rejected("Treat the Shell directory as a filesystem sandbox", "It defines relative-path context; containment would change the trusted-host product, not its implementation."),
+  ],
+  text: [
+    "Node supplies ordinary filesystem and child-process primitives; edit and apply_patch share a maintained diff library for diagnostics, not a shared matching contract.",
+    "Fuzzy matching, agent-session environment projection, output spill files and agent rendering are not compatibility requirements.",
+    "Reassess if the service needs interchangeable host implementations or cross-process coordination.",
+  ],
+});
+
+export const invocation = new Scenario({
+  summary: "Resolve the caller's Shell once and return bounded text, a change receipt or a command result.",
+  involves: [workspace, execution, local_contract, supervised_stop], serves: [work_in_shell],
+  text: [
+    "Start in the resolved Shell directory; absolute paths keep their meaning, ~ and ~/ expand to the service user's home, and ordinary OS path and symlink semantics apply.",
+    "Read streams text with one-based offset and positive limit up to 2000 lines or 50 KiB; it reports how to continue, or explains when the very first selected line is too large.",
+    "Use read_image for images; write creates parents and overwrites the target, reporting encoded UTF-8 bytes rather than character count.",
+    "The MCP success result carries the same content in its structured result, with a patch for edit and no additional details for write.",
+    "Edit compares every nonempty oldText against the same original after CRLF/CR normalization, excluding any BOM; neither punctuation nor whitespace is approximated.",
+    "An ambiguous, overlapping or missing match leaves the file unchanged; on success restore the BOM and use CRLF for a file with CRLF, otherwise LF.",
+    "Bash uses the Shell's cwd and configured command path; on Unix the required executable is /bin/bash, not an automatically substituted shell.",
+    "A leading cd into the Shell cwd or below it is refused before spawning; this redundancy check is not confinement.",
+    "Output combines chunks from stdout and stderr as observed, not in a guaranteed inter-descriptor write order; return the last 2000 lines or 50 KiB, with no implicit complete-output file.",
+    "Nonzero exit, abort or timeout is an error, not empty success; timeout or cancellation asks the supervisor to stop the managed group.",
+  ],
+  tests: [
+    "test/basic-local-tools.test.ts::read streams bounded text and supports continuation offsets",
+    "test/basic-local-tools.test.ts::read rejects images and does not buffer an oversized single line",
+    "test/basic-local-tools.test.ts::write creates parents and reports UTF-8 byte count",
+    "test/basic-local-tools.test.ts::bash uses pinned PATH, reports failures, and truncates large output",
+    "test/redundant-cd.test.ts::bash rejects a redundant cd without running the command",
+    "test/redundant-cd.test.ts::redundantCdTarget compares symlinked aliases by real path",
+  ],
+});
+
+export const structured_writes = new Scenario({
+  summary: "Serialize coordinated writers to the same target without blocking unrelated files.",
+  involves: [execution, workspace, local_contract], serves: [work_in_shell],
+  text: [
+    "Write, edit, apply_patch and LSP rename share one process-local coordinator; existing files use real paths and new files resolve through their nearest existing ancestor.",
+    "Multi-path operations reserve the deduplicated key set in a common order; this neither locks out an external editor or Bash nor promises filesystem transactions.",
+  ],
+  tests: [
+    "test/host-coordination.test.ts::same-file mutations serialize while unrelated files stay concurrent",
+    "test/host-coordination.test.ts::nonexistent targets through a directory symlink share the same mutation key",
+    "test/host-coordination.test.ts::multi-path acquisition is order-independent and does not deadlock",
+  ],
+});

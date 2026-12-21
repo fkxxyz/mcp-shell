@@ -220,13 +220,15 @@ test("MCP create_shell feeds shell_id into relative file operations", async () =
       .join("\n");
     assert.match(text, /hello from shell/);
 
-    await client.callTool({
+    const written = await client.callTool({
       name: "write",
       arguments: { shell_id: shellId, path: "nested/generated.txt", content: "alpha\nbeta\n" },
     });
     assert.equal(await readFile(join(project, "nested/generated.txt"), "utf8"), "alpha\nbeta\n");
 
-    await client.callTool({
+    assert.deepEqual(written.structuredContent, { content: written.content, details: null });
+
+    const edited = await client.callTool({
       name: "edit",
       arguments: {
         shell_id: shellId,
@@ -235,6 +237,10 @@ test("MCP create_shell feeds shell_id into relative file operations", async () =
       },
     });
     assert.equal(await readFile(join(project, "nested/generated.txt"), "utf8"), "alpha\ngamma\n");
+
+    const editResult = edited.structuredContent as { content: unknown; details: { patch: string } };
+    assert.deepEqual(editResult.content, edited.content);
+    assert.match(editResult.details.patch, /[-]beta\n[+]gamma/);
 
     const bash = await client.callTool({
       name: "bash",

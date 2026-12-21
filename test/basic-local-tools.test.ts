@@ -92,15 +92,21 @@ test("edit rejects fuzzy, duplicate, overlapping, and no-op replacements", async
       /Could not find the exact text/,
     );
 
-    await writeFile(join(dir, "duplicate.txt"), "same same\n");
+    const duplicatePath = join(dir, "duplicate.txt");
+    const original = "unique\nsame same\n";
+    await writeFile(duplicatePath, original);
     await assert.rejects(
       () => editTextFile(
         dir,
-        { path: "duplicate.txt", edits: [{ oldText: "same", newText: "x" }] },
+        { path: "duplicate.txt", edits: [
+          { oldText: "unique", newText: "first change" },
+          { oldText: "same", newText: "x" },
+        ] },
         mutations,
       ),
       /more than once/,
     );
+    assert.equal(await readFile(duplicatePath, "utf8"), original);
 
     await writeFile(join(dir, "overlap.txt"), "abcdef\n");
     await assert.rejects(

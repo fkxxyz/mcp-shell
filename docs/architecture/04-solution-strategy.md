@@ -48,9 +48,7 @@ Express, OAuth services, persisted authorization state, durable Shell state, MCP
 
 ## Application-Owned Core Host Tools
 
-mcp-shell owns the semantics of `read`, `write`, `edit`, and `bash` instead of adapting a full coding-agent runtime. Node filesystem and child-process primitives implement the core behavior; the small direct `diff` dependency supplies edit diagnostics.
-
-Two narrow host control points cover cross-tool rules: `FileMutationCoordinator` serializes structured mutations of the same path across `write`, `edit`, `apply_patch`, and LSP rename, while `ProcessSupervisor` owns the lifecycle of tool-spawned processes such as Bash process groups, ImageMagick children, and interactive terminals. The governing decision and exact behavioral boundaries live in [Application-Owned Core Host Tools](09-architecture-decisions/application-owned-core-host-tools.md).
+See `bun knowledge/main.ts show architecture.host_tools.local_contract` for the choice of implementation and `bun knowledge/main.ts area execution` for its file and process boundaries.
 
 ## Interactive Terminals
 
