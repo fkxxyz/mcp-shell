@@ -49,6 +49,4 @@ The user override directory is first by design. Therefore these wrappers improve
 
 ## Tool-Call Logging
 
-Each recorded call receives a generated ID, sequence number, start/end timestamps, duration, tool name, input, outcome, and either output or serialized error. Session and actor context are attached when available.
-
-For the persistence order and best-effort boundary, see `bun knowledge/main.ts show architecture.history.storage` and `bun knowledge/main.ts show architecture.history.reopen`.
+Run `bun knowledge/main.ts show architecture.recording.completion` for call publication and `bun knowledge/main.ts show architecture.history.storage` for retained history.

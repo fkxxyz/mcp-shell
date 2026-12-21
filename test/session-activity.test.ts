@@ -12,6 +12,8 @@ import { ToolCallRecorder, withToolLogContext } from "../src/observability/tool-
 import type { RunningToolCall, ToolCallRecord } from "../src/observability/tool-call.js";
 import { ObservabilityQuery, ObservabilityQueryError } from "../src/observability/observability-query.js";
 import { ShellStore } from "../src/shell-store.js";
+import { InvocationGate } from "../src/tools/invocation-gate.js";
+import { invokeShellTool } from "../src/tools/invoke.js";
 
 const NOW = 2_000_000;
 
@@ -37,6 +39,33 @@ test("sessions use the composite client identity and include first-time running 
   presence.finished({ ...withoutShell, finishedAt: NOW });
   presence.finished({ ...call("invalid-shell", 99), cwd: undefined, finishedAt: NOW });
   assert.deepEqual(store.listSessionShellActivity(99), []);
+});
+
+test("only a resolved Shell is linked by a failed invocation", async (t) => {
+  const { dir, store, presence, recorder } = await fixture(t);
+  const shells = await ShellStore.open(dir, join(dir, "shells.db"));
+  t.after(() => shells.close());
+  const shell = shells.create(dir);
+  const unknown = shell.id + 1;
+  const gate = new InvocationGate();
+  await withToolLogContext({ clientName: "reader", clientSessionId: "one" }, async () => {
+    await assert.rejects(invokeShellTool(gate, recorder, shells, "read", { shell_id: unknown },
+      async () => assert.fail("an unresolved Shell cannot execute")), /Unknown shell_id/);
+    const unresolved = store.readRecent(1)[0]!;
+    assert.deepEqual([unresolved.shellId, unresolved.cwd, unresolved.status], [unknown, undefined, "error"]);
+    assert.deepEqual(store.listSessionShellActivity(unknown), []);
+    assert.equal(presence.getShellActivity(unknown), undefined);
+
+    const expected = new Error("file absent");
+    await assert.rejects(invokeShellTool(gate, recorder, shells, "read", { shell_id: shell.id }, async () => {
+      assert.equal(presence.getShellActivity(shell.id)?.runningCallCount, 1);
+      assert.deepEqual(store.listSessionShellActivity(shell.id).map(row => row.shellId), [shell.id]);
+      throw expected;
+    }), (received) => received === expected);
+    const resolved = store.readRecent(1)[0]!;
+    assert.deepEqual([resolved.shellId, resolved.cwd, resolved.status], [shell.id, dir, "error"]);
+    assert.equal(presence.getShellActivity(shell.id)?.runningCallCount, 0);
+  });
 });
 
 test("shared Shells aggregate direct sessions without transitive propagation", async (t) => {
@@ -126,14 +155,23 @@ test("completion is visible while full history persistence is still pending", as
   const query = new ObservabilityQuery(shells, store, tracker, presence);
   const entered = deferred();
   const release = deferred();
+  const { feed } = tracker.openFeed();
+  t.after(() => feed.close());
   const originalPersist = store.persist.bind(store);
   t.mock.method(store, "persist", async (record: ToolCallRecord, preview?: Record<string, unknown>) => {
     entered.resolve();
     await release.promise;
     return originalPersist(record, preview);
   });
+  const startedEvent = feed.next();
   const pending = withToolLogContext({ clientName: "a", clientSessionId: "same" }, () =>
     recorder.run({ tool: "read", input: {}, shellId: 1, cwd: "/project" }, async () => "ok"));
+  assert.equal((await startedEvent)?.type, "tool_call.started");
+  let finishedPublished = false;
+  const finishedEvent = feed.next().then(event => {
+    finishedPublished = true;
+    return event;
+  });
   try {
     await entered.promise;
     assert.equal(presence.getShellActivity(1)?.runningCallCount, 0);
@@ -143,11 +181,16 @@ test("completion is visible while full history persistence is still pending", as
     assert.equal(workspace.recentCalls[0]?.status, "success");
     await assert.rejects(query.getToolCall(workspace.recentCalls[0]!.id), (error) =>
       error instanceof ObservabilityQueryError && error.status === 409 && error.code === "tool_call_running");
+    assert.equal(finishedPublished, false, "no finished event before storage settles");
   } finally {
     release.resolve();
     await pending;
   }
   const completed = tracker.snapshot().workspaces[0]!.recentCalls[0]!;
+  const finished = await finishedEvent;
+  assert.equal(finished?.type, "tool_call.finished");
+  assert.equal(finished?.call.id, completed.id);
+  assert.equal(finished?.call.payloadAvailable, true);
   assert.equal((await query.getToolCall(completed.id)).status, "success");
 });
 

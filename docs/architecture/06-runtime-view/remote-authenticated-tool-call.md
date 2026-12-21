@@ -72,7 +72,7 @@ The global and project skill trees are mutable. Therefore a skill advertised dur
 ## Tool Invocation
 
 1. `/mcp` resolves the transport from the session ID.
-2. Tool-log context carries the MCP transport session, bearer-derived actor fingerprint, standard client name, and optional namespaced logical client-session hint. The shared resolver applies the [Activity Observability identity rules](../08-cross-cutting-concepts/activity-observability.md#identity-rules); individual tools do not interpret client-specific headers or metadata.
+2. The request binds its identity to this invocation; interpretation belongs to `architecture.recording.attribution`, not to individual tools.
 3. The MCP SDK dispatches the selected registered tool.
 4. A Shell-aware tool enters the shared invocation helper, which resolves its `shell_id` through `ShellStore`; unknown IDs fail without falling back to a process working directory.
 5. `ToolCallRecorder` snapshots client identity once, registers valid Shell work with `ActivityService`, persists client-scoped usage membership, and publishes the running call to the bounded activity projection before executing the tool.
