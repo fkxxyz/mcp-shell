@@ -1,4 +1,4 @@
-import { Decision, Rejected, Scenario, Term } from "../_meta.ts";
+import { Debt, Decision, Rejected, Scenario, Term } from "../_meta.ts";
 import { work_in_shell } from "../requirements/files.ts";
 import { maintain, tools } from "../requirements/product.ts";
 import { execution, workspace } from "./map.ts";
@@ -69,7 +69,7 @@ export const bootstrap = new Scenario({
   text: [
     "create_shell validates an accessible absolute directory before allocating its ID.",
     "The bootstrap includes each available guidance file, global ~/.agents/AGENTS.md before the project-root AGENTS.md; a missing file is normal.",
-    "The application supplies the same SkillCatalog to bootstrap and lazy loading; bootstrap lists names and descriptions by name without including skill bodies.",
+    "Bootstrap and exact-name loading share one catalog; the bootstrap response contains only skill names and descriptions, sorted by name.",
     "Neither guidance nor skill contents enter the Shell database.",
     "SkillCatalog scans ~/.agents/skills then the selected checkout's .agents/skills.",
     "Within each source it visits names in JavaScript string order depth first, follows symlinks even outside the root, and tracks real directories and files to avoid cycles and duplicate visits.",
@@ -89,5 +89,15 @@ export const bootstrap = new Scenario({
     "test/skills.test.ts::SkillCatalog rescans on each load and uses exact case-sensitive names",
     "test/skills.test.ts::SkillCatalog combines global and project skills with project precedence and no cross-project leakage",
     "test/skills.test.ts::MCP skill supports project-specific shell_id and legacy global-only loading",
+  ],
+});
+
+export const skill_catalog_body_reads = new Debt({
+  summary: "Listing skill summaries or resolving one name reads the full files of unrelated skill candidates.",
+  concerns: [workspace],
+  text: [
+    "SkillCatalog uses one scan for summaries and exact-name loads; it reads each candidate it parses in full before metadata projection or winner selection.",
+    "I/O scales with total candidate size even on a name miss; measure representative scan latency before adding parsing complexity.",
+    "Retire this debt if measured cost is negligible or metadata discovery and winner-only full reads preserve the existing traversal, precedence and diagnostics.",
   ],
 });
