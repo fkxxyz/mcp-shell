@@ -245,20 +245,6 @@ Control: clients must reinitialize MCP sessions after reconnect. Do not infer MC
 - **Exit criteria:** all application-owned child trees use one declared process-tree termination mechanism or explicitly documented platform-specific adapter, TERM/KILL/tree semantics have canonical tests, and adding a new child-process-backed tool does not require inventing another shutdown policy.
 - **Priority:** medium; LSP protocol cleanup is now correct and bounded, but duplicated OS lifecycle authority remains and platform divergence can recreate the same class of defect.
 
-## Windows Command Resolution Lacks Executable Verification
-
-- **Root cause:** mcp-shell maintains Windows-specific executable-resolution semantics, but the canonical repository verification path has no checked-in Windows execution environment. The platform-specific proof therefore exists only as a conditional test and is skipped on non-Windows development hosts.
-- **Primary cost dimension:** correctness and release confidence.
-- **Current cost:** a regression in `PATHEXT`, Windows PATH-key handling, or the interaction between resolved executables and Windows process launch can pass the normal Linux verification gate and remain latent until a Windows user exercises the path.
-- **Evidence:** `resolveExecutable` has a Windows-specific `PATHEXT` contract test, but `npm run verify` skips it on the current Linux host, and the repository has no checked-in CI workflow that supplies a Windows runner.
-- **Cost mechanism:** the project carries a platform-specific behavioral contract without an execution environment that continuously proves it. The test asset can therefore remain green-by-absence rather than detecting platform drift.
-- **Reachable better state:** either execute the Windows-specific command-resolution contract on a real Windows runner as part of required verification, or explicitly narrow the supported platform contract and retire Windows-specific behavior that the project does not intend to maintain.
-- **Governing constraint:** every platform-specific command-resolution behavior claimed by the project is continuously verified on the platform whose filesystem and process semantics it depends on.
-- **Scope discovery:** include `src/command-path.ts`, Windows PATH/PATHEXT handling, LSP process launch with `shell: true`, platform-conditional command-resolution tests, repository verification/CI configuration, and any maintained documentation that claims Windows support.
-- **Repair direction:** prefer a minimal real-Windows verification job over emulating `process.platform` inside Linux tests. If Windows is not a supported deployment target, make that support decision explicit before deleting compatibility code or tests.
-- **Exit criteria:** the Windows-specific command-resolution tests execute successfully on a real Windows environment in the required verification path, or the supported-platform contract is explicitly narrowed and the obsolete Windows-specific implementation/proofs are retired.
-- **Priority:** low; the core split-authority defect is fixed and Linux behavior is covered, while the residual risk is limited to an unproven platform path whose product-support importance has not yet been established.
-
 ## Upstream Proxy Schema Pre-Validation Is Partial
 
 - **Root cause:** upstream tool schemas are converted with `fromJSONSchema`, which ignores keywords it does not model instead of rejecting them.

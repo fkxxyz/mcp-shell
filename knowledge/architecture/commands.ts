@@ -1,8 +1,8 @@
-import { Decision, Rejected, Scenario } from "../_meta.ts";
+import { Debt, Decision, Rejected, Scenario } from "../_meta.ts";
 import { bounded_search, work_in_shell } from "../requirements/files.ts";
 import { tools } from "../requirements/product.ts";
 import { startup } from "./access.ts";
-import { connection, execution, workspace } from "./map.ts";
+import { connection, engineering, execution, workspace } from "./map.ts";
 
 export const search_order = new Decision({
   summary: "Give user-installed commands precedence over repository defaults, then search the remaining command path in its original order.",
@@ -64,6 +64,17 @@ export const language_server_launch = new Scenario({
     "test/command-path.test.ts::resolveExecutable follows the effective PATH order",
     "test/command-path.test.ts::resolveExecutable resolves explicit relative commands from the child cwd and requires executable permission",
     "test/command-path.test.ts::resolveExecutable honors PATHEXT on Windows",
+  ],
+});
+
+export const native_windows_command_verification = new Debt({
+  summary: "Windows command resolution and launch lack a native proof in the repository verification path.",
+  concerns: [execution, engineering],
+  text: [
+    "The Windows-only PATHEXT fixture asserts a resolved path, not child launch, and non-Windows runs skip it.",
+    "The repository defines no Windows verification job, so passing the Linux gate does not establish native command behavior or a Windows deployment commitment.",
+    "Revisit when the Windows command path changes or Windows support becomes a release requirement.",
+    "Close when maintained verification runs the supported resolution and launch checks on native Windows, or an explicit scope decision retires the excluded behavior and tests.",
   ],
 });
 
