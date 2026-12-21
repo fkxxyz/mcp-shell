@@ -39,15 +39,7 @@ Application-local brute-force tracking is not part of this boundary. Public-edge
 
 ## Local Rule
 
-The local no-OAuth profile is safe only under a stronger placement invariant: the server binds exclusively to `127.0.0.1`. Connection mode encodes this pair atomically rather than exposing independent “bind anywhere” and “disable auth” switches that can form an unsafe combination.
-
-The local `/api/v1/*` surface follows that same placement invariant and does not add another credential. This does not weaken the local boundary because the same loopback listener already exposes the more-powerful unauthenticated `/mcp` authority.
-
-## Tunnel Rule
-
-A tunnel changes reachability, not mcp-shell's connection-mode semantics. The common local-mode deployment carries MCP traffic through an authenticated provider-controlled path to the loopback service. A deployment that also needs mcp-shell OAuth for other callers may instead tunnel a remote-mode endpoint; bearer authentication then remains mandatory before MCP session handling.
-
-The tunnel service's identity model does not change the authority of mcp-shell tools once a request is admitted.
+See `bun knowledge/main.ts show architecture.access.profile` for local and tunnel placement, and `bun knowledge/main.ts show architecture.observation.public_api` for the separate read boundary.
 
 ## OAuth Resource Identity
 

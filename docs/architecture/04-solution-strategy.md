@@ -29,12 +29,7 @@ facets:
 
 ## One MCP Core, Multiple Connection Profiles
 
-MCP session handling and tool registration are independent from deployment exposure. Connection mode selects only how the HTTP endpoint is bound and protected:
-
-- `remote`: bind to `0.0.0.0`, expose OAuth endpoints, and require bearer authentication for `/mcp`;
-- `local`: bind to `127.0.0.1` and omit OAuth from the MCP request path.
-
-A trusted outbound tunnel does not introduce another mcp-shell authentication profile. The common personal-host path tunnels local mode; deployments that need mcp-shell OAuth for all callers may tunnel remote mode instead.
+For mode selection, listener placement and tunnel ownership, query `bun knowledge/main.ts show architecture.access.profile`. For startup configuration sources, query `bun knowledge/main.ts show architecture.access.startup`.
 
 Remote OAuth clients are statically registered in `~/.mcp-shell/oauth-clients.yaml`. Each registration owns its redirect rules and token binding; the owner password and full tool authority remain shared. Public clients use PKCE without a client secret; confidential clients authenticate with their configured secret. Dynamic registration and client-specific tool permissions are outside the current boundary.
 

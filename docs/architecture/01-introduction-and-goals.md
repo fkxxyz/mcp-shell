@@ -69,7 +69,3 @@ In scope:
 - containment of an already-authorized shell caller as if it were untrusted code;
 - browser mutation of host state without a separately reviewed authority model;
 - cloud hosting as a requirement for personal use.
-
-## Connection Modes
-
-The repository implements both connection profiles defined by the architecture decision in chapter 09. `remote` retains the OAuth-protected all-interface deployment, while `local` binds only to loopback and serves `/mcp` without the built-in OAuth flow.

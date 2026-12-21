@@ -11,6 +11,7 @@ export const storage = new Decision({
     new Rejected("Add another database service or a byte-based limit", "One host already has SQLite and a call-count policy; revisit if count no longer bounds disk use or multiple writers are required."),
   ],
   text: [
+    "The default owner-local tool-logs directory holds history.db and date-sharded payloads/; both may disclose host paths, commands, file contents or errors even though the HTTP reader cannot mutate them.",
     "The metadata commit makes a completed call visible: first rename its temporary gzip file into a UTC date shard, then insert the indexed summary and retire excess rows in one transaction, then unlink retired payloads.",
     "Publication in two media is not one atomic filesystem operation: a failed metadata commit or retired-file cleanup can leave an unlisted payload.",
     "A row retains the bounded input preview and declared client identity; full input, output or error is read by call ID from the indexed payload.",

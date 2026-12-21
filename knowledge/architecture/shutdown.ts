@@ -9,12 +9,17 @@ export const supervised_stop = new Decision({
   text: [
     "The repository service unit uses KillMode=mixed: the main process receives SIGTERM first, and systemd can SIGKILL the cgroup after its 15-second outer bound.",
     "Type=simple reports that the process started, not that its listener is ready.",
+    "Build before installing.",
+    "The user unit under XDG_CONFIG_HOME/systemd/user (default ~/.config/systemd/user) pins the installing checkout's compiled dist/server/mcp-shell.js and the Node executable.",
+    "Reinstall before moving that checkout.",
+    "The unit needs neither a WorkingDirectory nor a network.target ordering dependency: artifacts are module-relative, tool directories come from Shell state, and listener binding does not require external network readiness.",
     "Installation verifies the rendered unit before replacing it and refuses to overwrite an unmanaged unit unless explicitly requested.",
     "The install command reloads the user manager but does not build, enable, start or restart the service.",
     "The service check verifies installed paths, manager reload state and effective shutdown settings, not readiness or restart policy.",
     "A direct run without a service manager has no final application deadline if an in-process operation never settles.",
   ],
   tests: [
+    "test/systemd-user-service.test.mjs::uses XDG_CONFIG_HOME for the user unit when configured",
     "test/systemd-user-service.test.mjs::installer leaves the existing unit untouched when systemd rejects the rendered unit",
     "test/systemd-user-service.test.mjs::installer refuses unmanaged units unless replacement is explicit",
     "test/systemd-user-service.test.mjs::check validates installed paths and effective systemd state without requiring service activity",

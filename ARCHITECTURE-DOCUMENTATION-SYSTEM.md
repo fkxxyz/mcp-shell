@@ -1,5 +1,7 @@
 # Architecture Documentation System
 
+This handbook governs the remaining legacy corpus only. The checked knowledge map supersedes each migrated chapter; do not recreate an empty legacy chapter to satisfy the historical layout below.
+
 ## 1. Purpose and Authority
 
 This handbook defines a generic, deterministic, agent-first navigation and governance system for an arc42-based architecture documentation corpus.

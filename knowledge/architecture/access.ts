@@ -1,0 +1,55 @@
+import { Decision, Rejected, Scenario } from "../_meta.ts";
+import { access } from "../requirements/product.ts";
+import { connection } from "./map.ts";
+
+export const profile = new Decision({
+  summary: "Select the listener and MCP admission together at startup; a tunnel changes reachability, not the server mode.",
+  because: [access],
+  options: [
+    new Rejected("Require public HTTPS infrastructure or OAuth for same-machine work", "A trusted client on the owner's computer needs neither a public address nor an authorization callback."),
+    new Rejected("Choose listener and authentication independently", "It would permit unauthenticated host tools on all interfaces; a firewall is not the service's admission policy."),
+    new Rejected("Create a tunnel-specific mode", "An external transport does not change MCP sessions, tools or the authority of an admitted client."),
+  ],
+  text: [
+    "MODE=local selects 127.0.0.1, no built-in OAuth routes and no bearer check on /mcp.",
+    "MODE=remote (also the default when unset or empty) selects 0.0.0.0, OAuth discovery and bearer-protected /mcp; public ingress owns HTTPS termination.",
+    "The same MCP session manager and tools serve both modes.",
+    "A trusted outbound tunnel can reach the loopback listener from the host without a public host address, inbound firewall opening or server certificate; the provider then owns remote admission.",
+    "If other clients must also reach this service under its own OAuth policy, tunnel remote mode instead; the tunnel does not replace that policy.",
+    "OAUTH_RESOURCE_ALIASES are explicit equivalent HTTPS identifiers for one protected resource, not separate permissions per ingress.",
+    "Reconsider if personal-host trust no longer applies, or callers need per-user or per-ingress authority.",
+  ],
+  tests: [
+    "test/config.test.ts::connection mode defaults to remote and maps to fixed listener hosts",
+    "test/local-mode.test.ts::local mode binds loopback, omits OAuth routes, and serves /mcp without bearer auth",
+    "test/local-mode.test.ts::remote mode keeps all-interface binding and bearer-protected /mcp",
+    "test/config.test.ts::OAuth resource aliases are exact HTTPS identifiers and are deduplicated",
+  ],
+});
+
+export const startup = new Scenario({
+  summary: "Load the owner's startup configuration before opening the selected listener.",
+  serves: [access], involves: [connection, profile],
+  text: [
+    "Read ~/.mcp-shell/env as literal key/value pairs.",
+    "On first run create editable templates and stop rather than start an unconfigured service.",
+    "If that file selects SHELL_ENV_FILE, import the sourced environment first; values explicitly set in the server file win.",
+    "Unset values can still come from the effective process environment.",
+    "A relative shell environment file is relative to the configuration directory, not the launch directory.",
+    "Local mode does not load remote client registrations or initialize OAuth state.",
+    "Remote mode needs an HTTPS origin PUBLIC_BASE_URL, ADMIN_PASSWORD and at least one registered client.",
+    "The current registration source is the operator's owner-only oauth-clients.yaml, read at startup; restart after edits.",
+    "Remote grants persist separately in state.json.",
+    "Only when the YAML file is absent does the existing loader allow a deprecated single-client environment configuration; it rejects mixed sources rather than merging them.",
+    "Console and observability readers do not gain MCP execution authority.",
+  ],
+  tests: [
+    "test/config.test.ts::loadConfig accepts local mode without remote OAuth configuration",
+    "test/config.test.ts::loadConfig requires PUBLIC_BASE_URL to be an HTTPS origin",
+    "test/config.test.ts::loadConfig reads remote OAuth registrations from the private YAML file",
+    "test/config.test.ts::parseEnvFile parses simple dotenv values without shell evaluation",
+    "test/config.test.ts::resolveConfiguredPath expands home and resolves relative paths from config dir",
+    "test/oauth-clients.test.ts::legacy environment settings load one client until migration",
+    "test/oauth-clients.test.ts::requires owner-only permissions and rejects mixed legacy/new configuration",
+  ],
+});

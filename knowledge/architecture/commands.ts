@@ -1,18 +1,17 @@
 import { Decision, Rejected, Scenario } from "../_meta.ts";
 import { work_in_shell } from "../requirements/files.ts";
 import { tools } from "../requirements/product.ts";
+import { startup } from "./access.ts";
 import { connection, execution, workspace } from "./map.ts";
 
 export const search_order = new Decision({
   summary: "Give user-installed commands precedence over repository defaults, then search the remaining command path in its original order.",
-  because: [tools],
+  because: [tools], see: [startup],
   options: [
     new Rejected("Use only the service process's initial PATH", "A service may start without the user's ordinary command directories; child-specific environment settings may also change the path."),
     new Rejected("Put repository commands ahead of user commands", "Repository wrappers are useful defaults, not a restriction on which tools the owner can select."),
   ],
   text: [
-    "Startup reads ~/.mcp-shell/env.",
-    "If the server env file names a SHELL_ENV_FILE, import its shell environment first; values declared in the server env file take precedence.",
     "Place ~/.mcp-shell/bin first and the installed repository bin directory second; remove their exact duplicate entries from the remaining PATH.",
     "Reapplying this order to a supported child's environment does not accumulate prefixes.",
     "One-shot bash and interactive terminals start in the selected Shell directory.",

@@ -10,7 +10,7 @@ const prose = (summary: string, path: string, unmigrated: number[] = []) =>
 
 export const operator_manual = prose("Installation, connection modes and day-to-day use", "README.md");
 export const project_guide = prose("Engineering and operation details not yet migrated", "docs/project-operations.md");
-export const design_views = prose("Architecture views and their navigation metadata", "docs/architecture", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+export const design_views = prose("Architecture views and their navigation metadata", "docs/architecture", [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12]);
 export const view_system = prose("How the existing architecture navigator governs its views", "ARCHITECTURE-DOCUMENTATION-SYSTEM.md");
 export const commands = prose("Repository command wrappers and their operator-facing rules", "bin/README.md");
 export const documents = new Guide({ title: "Detailed and not-yet-migrated documents", summary: "Find the legacy source for an operating or design question.", when: working });
