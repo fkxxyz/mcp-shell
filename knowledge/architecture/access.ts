@@ -1,5 +1,5 @@
 import { HttpClientRole } from "../types.ts";
-import { Constraint, Decision, Rejected, Scenario } from "../_meta.ts";
+import { Constraint, Debt, Decision, Rejected, Scenario } from "../_meta.ts";
 import { access, host_work } from "../requirements/product.ts";
 import { connection } from "./map.ts";
 
@@ -89,5 +89,17 @@ export const startup = new Scenario({
     "test/config.test.ts::loadConfig reads remote OAuth registrations from the private YAML file",
     "test/config.test.ts::parseEnvFile parses simple dotenv values without shell evaluation",
     "test/config.test.ts::resolveConfiguredPath expands home and resolves relative paths from config dir",
+  ],
+});
+
+export const numeric_limit_fallback = new Debt({
+  summary: "Invalid explicit tool-history and terminal limits silently use the startup defaults.",
+  concerns: [connection],
+  text: [
+    "TOOL_LOG_MAX_CALLS, TERMINAL_MAX_COUNT and TERMINAL_IDLE_TIMEOUT use the same positive-integer parser in src/config.ts.",
+    "Unset or empty values select defaults intentionally; a nonempty value that does not convert to a positive integer takes the same path without a diagnostic.",
+    "The configured retention, terminal count or idle timeout can therefore differ from what the owner expects without an explanation at startup.",
+    "Revisit when operators need to detect a mistyped limit or when startup validation changes; announce stricter behavior before invalid settings start preventing deployment.",
+    "Close when tests show that startup names and rejects invalid explicit values for all three settings while absent or empty values still default and valid limits are preserved.",
   ],
 });
