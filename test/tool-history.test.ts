@@ -143,7 +143,7 @@ test("history survives restart with input previews and durable cursor pagination
   let tracker = new ActivityTracker(10);
   let store = new ObservabilityStore(dir, 10);
   await store.initialize();
-  let recorder = new ToolCallRecorder(store, tracker, new ActivityService(store));
+  const recorder = new ToolCallRecorder(store, tracker, new ActivityService(store));
 
   try {
     for (let i = 0; i < 5; i++) {
@@ -153,22 +153,25 @@ test("history survives restart with input previews and durable cursor pagination
       );
     }
 
+    const first = store.listShellCalls(9, 2);
+    assert.ok(first.nextCursor);
     store.close();
     tracker.close();
 
     store = new ObservabilityStore(dir, 10);
     await store.initialize();
     tracker = new ActivityTracker(10);
-    recorder = new ToolCallRecorder(store, tracker, new ActivityService(store));
 
     const recent = store.readRecent(1);
     assert.deepEqual(recent[0]!.inputPreview, { path: "file-4.ts" });
 
-    const first = store.listShellCalls(9, 2);
     const second = store.listShellCalls(9, 2, first.nextCursor);
     const third = store.listShellCalls(9, 2, second.nextCursor);
     const calls = [...first.items, ...second.items, ...third.items];
 
+    const detail = await store.readCall(first.items[0]!.id);
+    assert.equal(detail.kind, "found");
+    if (detail.kind === "found") assert.deepEqual(detail.record.output, { i: 4 });
     assert.equal(calls.length, 5);
     assert.equal(new Set(calls.map((call) => call.id)).size, 5);
     assert.deepEqual(calls.map((call) => call.inputPreview?.path), [

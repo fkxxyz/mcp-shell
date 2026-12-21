@@ -1,0 +1,53 @@
+import { Decision, Rejected, Scenario } from "../_meta.ts";
+import { read_activity } from "../requirements/observation.ts";
+import { observability } from "./map.ts";
+
+export const storage = new Decision({
+  summary: "Index completed calls in SQLite and publish their full gzip payloads separately, with one count-based retention lifetime.",
+  because: [read_activity],
+  options: [
+    new Rejected("Retain an append-only index and evict from a flat directory", "Keeping previews after payload eviction breaks the retention policy, and scanning file names scales with all retained calls."),
+    new Rejected("Put large payloads in SQLite BLOBs", "Synchronous SQLite on the application's event loop is for compact indexed metadata; compression and payload I/O are asynchronous."),
+    new Rejected("Add another database service or a byte-based limit", "One host already has SQLite and a call-count policy; revisit if count no longer bounds disk use or multiple writers are required."),
+  ],
+  text: [
+    "The metadata commit makes a completed call visible: first rename its temporary gzip file into a UTC date shard, then insert the indexed summary and retire excess rows in one transaction, then unlink retired payloads.",
+    "Publication in two media is not one atomic filesystem operation: a failed metadata commit or retired-file cleanup can leave an unlisted payload.",
+    "A row retains the bounded input preview and declared client identity; full input, output or error is read by call ID from the indexed payload.",
+    "Use indexed invocation start time, process-local sequence and call ID for deterministic oldest-first eviction and newest-first per-Shell pages, independent of completion order.",
+    "The position is not a pointer into the bounded live feed.",
+    "WAL with NORMAL synchronization trades durability of the most recent history on power loss for avoiding a blocking flush on every host action.",
+    "The original local million-row comparison measured metadata transaction medians of 17.9 ms for DELETE/FULL, 6.0 ms for WAL/FULL and 0.04 ms for WAL/NORMAL; these are historical measurements, not an SLO.",
+    "The end-to-end medians and p95s were 21/25 ms at one million rows before the change and 0.46/0.86 ms at 100,000 after it; the latter was not a matched million-row rerun.",
+    "Revisit the trade if blocking writes, inaccessible orphan files or unindexed query dimensions become material.",
+  ],
+  tests: [
+    "test/tool-history.test.ts::retention keeps newest calls by invocation start order when completion is out of order",
+    "test/tool-history.test.ts::concurrent completions preserve the exact retention limit",
+  ],
+});
+
+export const reopen = new Scenario({
+  summary: "Restore retained calls and separately recover recent activity and session membership after an orderly restart.",
+  serves: [read_activity], involves: [observability, storage],
+  text: [
+    "Shell existence belongs to the Shell store, not the history database.",
+    "Record identified Shell use at invocation; at completion link its session and advance its latest event monotonically together before asynchronous full-history writes.",
+    "Neither the usage relationship nor latest Shell event is subject to complete-call eviction; neither stores a running count or a session active flag.",
+    "Both share history.db with the index: removing the database loses this activity continuity, not just payload lookups.",
+    "Initialize the activity tables independently of payload setup/import; a failed history initialization stays degraded until process restart, not until the next call.",
+    "A history failure does not replace either the original tool result or its error; an activity write failure remains explicit instead of reporting fabricated inactivity.",
+    "Legacy import indexes only remaining complete gzip calls, quarantines unreadable records once and retires the old layout; it is not a permanent alternate read path.",
+    "Upgrade retained v1 events to last-Shell activity; keep older payloads unchanged when adding nullable client fields.",
+    "The v4 upgrade backfills client-scoped Shell use from identified, resolved records before enforcing retention; missing or already retired associations cannot be inferred.",
+    "Apply any lower count at startup, then seed only bounded recent summaries and still-relevant Shell activity into the live projection; no running work is restored.",
+  ],
+  tests: [
+    "test/tool-history.test.ts::legacy gzip payloads migrate once into sharded durable history",
+    "test/tool-history.test.ts::lower retention converges existing durable history on startup",
+    "test/observability-activity.test.ts::frozen schema v2 fixture upgrades in place without rewriting retained payloads",
+    "test/session-activity.test.ts::frozen v3 history backfills client-scoped membership before retention runs",
+    "test/session-activity.test.ts::membership and completion state survive history retention and restart",
+    "test/session-activity.test.ts::payload failures preserve activity and original tool outcomes, including after restart",
+  ],
+});

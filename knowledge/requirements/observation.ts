@@ -37,3 +37,11 @@ export const detail_lifetime = new Criterion({
   summary: "A recent summary can outlive its payload; report unavailable detail instead of reconstructing it from a preview.",
   of: read_activity, tests: ["test/tool-history.test.ts::a live summary can outlast its retained payload without reconstructing call detail"],
 });
+
+export const retained_pages = new Criterion({
+  summary: "A Shell reader can continue a retained history page across an orderly restart, even when the live projection no longer holds its calls.",
+  of: read_activity, tests: [
+    "test/tool-history.test.ts::history survives restart with input previews and durable cursor pagination",
+    "test/tool-history.test.ts::durable Shell history remains queryable beyond the live activity window",
+  ],
+});

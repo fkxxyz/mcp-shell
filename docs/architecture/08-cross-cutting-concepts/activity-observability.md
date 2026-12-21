@@ -103,45 +103,9 @@ Unknown `shell_id` failures remain observable calls: the requested ID is known w
 
 Interactive terminals are observable only through their calls. A live terminal does not make its Shell active: activity still derives from running calls and the five-minute window after the latest call finishes. Terminal tool inputs are redacted by the tool adapter before they reach the recorder when they are secret.
 
-## ObservabilityStore
+## Completed history and durable activity
 
-`ObservabilityStore` owns one SQLite metadata database plus sharded payload files under `TOOL_LOG_DIR`.
-
-It has three persistence lifecycles sharing the same database.
-
-### Complete Call History
-
-Count-retained completed calls use:
-
-- compact SQLite metadata in `history.db`;
-- date-sharded gzip payloads under `payloads/YYYY/MM/DD/`;
-- atomic payload publication before metadata visibility;
-- indexed Shell-history pagination and recent-summary reads;
-- bounded input previews in metadata;
-- nullable client identity columns in the indexed history summary and matching fields in the full gzip payload; and
-- full payload lookup by call ID.
-
-Metadata and payload retire together under `TOOL_LOG_MAX_CALLS`.
-
-### Latest Shell Activity
-
-`history.db` also stores one compact `shell_activity` row per observed Shell:
-
-- `shell_id`;
-- `cwd`; and
-- latest completed lifecycle-event time.
-
-This row is updated through the independent synchronous activity-write path, in the same transaction as the completed call's usage relationship, before full payload persistence. It is **not** retired with complete-call retention. Its purpose is semantic continuity of Shell activity across history eviction and process restart, not history caching. Clearing `history.db` or `TOOL_LOG_DIR` removes historical calls, durable Shell activity, and usage relationships; retention-based call eviction does not.
-
-Running-call counts are deliberately not persisted. A process restart terminates process-local running work, so restored running count is zero.
-
-Schema v1 history upgrades to this projection by backfilling the latest retained completed event per Shell. Legacy gzip import also backfills imported Shell activity once. Normal startup does not rescan complete retained history for Shell activity.
-
-Schema v3 adds nullable `client_name` and `client_session_id` columns to retained call metadata. Existing v1/v2 history is migrated in place; older gzip payloads are not rewritten, and API detail reads normalize absent identity fields to `null`.
-
-### Persistent Session Membership
-
-Schema v4 adds `session_shells` and atomically backfills client-scoped membership from retained calls with a resolved Shell and both identity fields. This occurs before startup retention removes calls; legacy imports also preserve identity and backfill membership. Normal startup does not scan history for membership. Evicted or unidentified older relationships cannot be recovered. Database/activity initialization is separate from payload setup and legacy import, so history initialization failure can leave a usable activity database.
+Use `bun knowledge/main.ts show architecture.history.storage` for publication and retention, and `bun knowledge/main.ts show architecture.history.reopen` for activity continuity and migration.
 
 ## ActivityTracker
 

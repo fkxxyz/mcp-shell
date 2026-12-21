@@ -132,7 +132,7 @@ The maintained catalogue, transport and invocation contracts are under `bun know
 
 `ToolCallRecorder` owns the recorded invocation lifecycle. `ActivityService` owns authoritative process-local running Shell calls and derives Shell/session point presence. `ObservabilityStore` owns durable completed-call history, latest completed per-Shell activity, and persistent client-scoped session/Shell usage relationships. It provides independent activity and full-history write paths within the existing SQLite database. `ActivityTracker` owns the bounded live/recent projection, workspace presence, and subscribers. `activity-policy.ts` owns the five-minute active rule. `ObservabilityQuery` composes API read models from those authorities.
 
-Complete call payloads remain gzip-compressed in date-sharded files while `history.db` stores compact indexed metadata and bounded previews. Startup reads only the bounded recent summary window needed for Activity bootstrap; retained Shell history remains queryable independently of that live/recent window.
+See `bun knowledge/main.ts area observability` for the checked persistence and activity lifetimes.
 
 The activity projection groups calls by Shell root `cwd` while preserving `shell_id` as execution-context identity. Running calls are process-local; completed Shell lifecycle time and usage relationships are persisted independently of payload writes and complete-call retention. Session identity combines the unique declared client name with the logical session ID. Shell-to-session queries aggregate directly related sessions' member Shells without recursively merging sessions. Logging and activity failures preserve original tool semantics; failed activity state produces explicit unavailable responses.
 

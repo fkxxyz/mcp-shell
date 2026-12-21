@@ -307,7 +307,7 @@ Important files and directories include:
 ~/.mcp-shell/bin/
 ```
 
-Tool history metadata is indexed in `history.db`; complete inputs, outputs, and errors remain gzip-compressed under date-sharded `payloads/` directories. **`history.db` also contains durable latest Shell activity:** deleting the database or the entire `tool-logs/` directory removes activity continuity across restarts, not just tool history. Normal `TOOL_LOG_MAX_CALLS` eviction preserves that activity state. Existing legacy tool-log payloads are imported automatically on first startup after upgrading. Malformed legacy payloads are moved to `~/.mcp-shell/tool-logs/legacy-rejected/` and diagnosed instead of being retried on every restart.
+Treat the tool-log directory as owner data, not a disposable cache: deleting `history.db` also erases Shell activity and session membership. On upgrade, retained legacy payloads are imported once; check `legacy-rejected/` for records the importer could not read.
 
 `~/.mcp-shell/bin/` is the user command-override layer and is placed ahead of the repository's own `bin/` directory in `PATH`.
 
