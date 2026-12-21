@@ -72,9 +72,12 @@ export const language_server_request = new Scenario({
   involves: [workspace, execution], see: [language_server_launch], serves: [work_in_shell],
   text: [
     "The stdio connection correlates replies and rejects pending work on child exit.",
-    "The client initializes, checks the server's advertised optional capabilities and synchronizes the document before issuing its request.",
-    "With diagnosticProvider use pull diagnostics.",
-    "For push-only servers wait for matching current-document publication, including one arriving during didOpen; detect failure with a bounded wait, not a fixed readiness sleep.",
+    "The manager hands out a newly launched client only after it receives the initialize response and sends the initialized notification.",
+    "Check the server's advertised optional capabilities before synchronizing the document for a feature request.",
+    "An advertised diagnosticProvider selects pull diagnostics, reusing the previous result ID and its items when the server reports an unchanged result.",
+    "Without pull support, wait for a matching publication for the requested document, including one arriving during didOpen.",
+    "A versioned push publication must match the current document version; after a document change, accept an unversioned publication only if it is newer than the publication known before synchronization.",
+    "A push deadline or cancellation reports diagnostics as unavailable; a matching publication with zero items reports that no diagnostics were found.",
   ],
   tests: [
     "test/lsp-connection.test.ts::stdio LSP connection rejects pending work when the server exits",
@@ -83,5 +86,8 @@ export const language_server_request = new Scenario({
     "test/lsp-client.test.ts::pull diagnostics uses diagnosticProvider and reuses previous result ids",
     "test/lsp-client.test.ts::push diagnostics handles publication racing with didOpen without pull probing",
     "test/lsp-client.test.ts::push diagnostics ignores stale versions after document change",
+    "test/lsp-client.test.ts::push diagnostics waits for a later publication without timing padding",
+    "test/lsp-client.test.ts::push diagnostics without a publication reports unavailable at the deadline",
+    "test/lsp-client.test.ts::push diagnostics wait is abortable",
   ],
 });

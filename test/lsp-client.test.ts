@@ -398,6 +398,22 @@ test("push diagnostics waits for a later publication without timing padding", as
   }
 });
 
+test("push diagnostics without a publication reports unavailable at the deadline", async () => {
+  const { dir, file } = await makeProject();
+  const connection = new FakeConnection();
+  const client = await initializedClient(dir, connection, {});
+
+  try {
+    await assert.rejects(
+      client.diagnostics(file),
+      /did not publish diagnostics for the current document version before the deadline/,
+    );
+  } finally {
+    await client.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("push diagnostics wait is abortable", async () => {
   const { dir, file } = await makeProject();
   const connection = new FakeConnection();
