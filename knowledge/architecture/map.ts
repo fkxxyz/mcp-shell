@@ -39,7 +39,10 @@ export const observability = new SourcePart({
 export const single_host_runtime = new Strategy({
   summary: "Compose host tools, transport sessions and activity readers in one service under the host owner.",
   because: [host_work, maintain],
-  text: "One runtime can drain the work it admitted and close its own stores without coordinating other servers; clients need not share the lifetime of that runtime.",
+  text: [
+    "One runtime can drain the work it admitted and close its own stores without coordinating other servers; clients need not share the lifetime of that runtime.",
+    "One process owns an installation's mutable session and authorization state; persisted grants do not coordinate multiple service processes.",
+  ],
 });
 
 export const connection = new SourcePart({

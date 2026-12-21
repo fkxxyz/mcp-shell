@@ -1,11 +1,16 @@
 import { HttpClientRole } from "../types.ts";
-import { Decision, Rejected, Scenario } from "../_meta.ts";
-import { access } from "../requirements/product.ts";
+import { Constraint, Decision, Rejected, Scenario } from "../_meta.ts";
+import { access, host_work } from "../requirements/product.ts";
 import { connection } from "./map.ts";
+
+export const trusted_host = new Constraint({
+  summary: "Admit only trusted clients to host tools because they operate as the service account, not as separately confined users.",
+  because: [host_work],
+});
 
 export const profile = new Decision({
   summary: "Select the listener and MCP admission together at startup; a tunnel changes reachability, not the server mode.",
-  because: [access],
+  because: [access, trusted_host],
   options: [
     new Rejected("Require public HTTPS infrastructure or OAuth for same-machine work", "A trusted client on the owner's computer needs neither a public address nor an authorization callback."),
     new Rejected("Choose listener and authentication independently", "It would permit unauthenticated host tools on all interfaces; a firewall is not the service's admission policy."),

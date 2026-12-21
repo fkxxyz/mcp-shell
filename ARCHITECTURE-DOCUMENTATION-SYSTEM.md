@@ -61,7 +61,6 @@ The top-level structure is mandatory:
 └── docs/
     └── architecture/
         ├── 00-architecture-index/
-        ├── 02-architecture-constraints.md
         ├── 05-building-block-view/
         ├── 06-runtime-view/
         ├── 07-deployment-view/
@@ -76,7 +75,6 @@ The top-level structure is mandatory:
 | Number | Path | Responsibility |
 |---:|---|---|
 | 00 | `00-architecture-index/` | Documentation-system extension: controlled vocabulary, metadata relationships, navigation, and structural governance. |
-| 02 | `02-architecture-constraints.md` | Hard, governed, organizational, technical, security, deployment, and current operating constraints. |
 | 05 | `05-building-block-view/` | Static decomposition, responsibilities, ownership, interfaces, and dependency direction. |
 | 06 | `06-runtime-view/` | Architecturally significant interactions, state changes, concurrency, failure, and recovery. |
 | 07 | `07-deployment-view/` | Deployment nodes, artifacts, networks, configuration, lifecycle, persistence, and resources. |
@@ -87,7 +85,6 @@ The top-level structure is mandatory:
 
 ### 3.2 File and directory invariant
 
-- Chapter 02 is a chapter document.
 - Chapters 05–11 are chapter directories containing one or more reader-oriented Views.
 - `00-architecture-index/` is a required extension to arc42, not a replacement for it.
 - Every Markdown file under `docs/architecture/` is a governed Architecture View.
