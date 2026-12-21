@@ -1,6 +1,6 @@
-import { Decision, Rejected, Scenario } from "../_meta.ts";
+import { Debt, Decision, Rejected, Scenario } from "../_meta.ts";
 import { read_activity } from "../requirements/observation.ts";
-import { observability } from "./map.ts";
+import { engineering, observability } from "./map.ts";
 
 export const storage = new Decision({
   summary: "Index completed calls in SQLite and publish their full gzip payloads separately, with one count-based retention lifetime.",
@@ -52,5 +52,19 @@ export const reopen = new Scenario({
     "test/session-activity.test.ts::frozen v3 history backfills client-scoped membership before retention runs",
     "test/session-activity.test.ts::membership and completion state survive history retention and restart",
     "test/session-activity.test.ts::payload failures preserve activity and original tool outcomes, including after restart",
+  ],
+});
+
+export const schema_upgrade_recovery = new Debt({
+  summary: "Restoring an earlier release may leave it unable to open the upgraded observability database.",
+  concerns: [observability, engineering],
+  text: [
+    "Startup upgrades the database in place, while a server rejects schema versions newer than it understands.",
+    "The frozen v2 fixture proves forward upgrade, including a retained payload and last Shell activity, not that an earlier server can reopen the upgraded store.",
+    "Switching release artifacts does not restore data; host tools can still succeed even when the durable observability store fails to open.",
+    "The database contains history indexes and Shell activity and membership apart from the gzip payloads; removing it loses that continuity, and an older snapshot cannot contain activity recorded after it was taken.",
+    "Pay this before relying on rollback across a schema-changing release.",
+    "Close when a failed upgrade rehearsal can restore a coherent recovery point readable by the prior release, or demonstrates supported backward compatibility.",
+    "Verify retained call metadata and matching payloads, durable Shell activity and membership, and SQLite WAL consistency; report any unrecoverable time span or failed recovery explicitly.",
   ],
 });

@@ -127,20 +127,6 @@ Control: store logs under owner-controlled local paths with restrictive permissi
 - **Exit criteria:** an intentionally failed observability-store initialization or write yields a documented and testable external degradation signal, live/recent behavior remains appropriately isolated, and restart/recovery expectations are explicit.
 - **Priority:** medium for failure visibility because the degraded pathway has been exercised; separating storage remains unjustified without production evidence. Do not close this debt merely because the offending SQL statement was fixed.
 
-## Observability Schema Upgrades Lack an Explicit Rollback Path
-
-- **Root cause:** `ObservabilityStore` supports forward-only schema upgrades, but production binary rollback and SQLite schema rollback are not a coordinated deployment operation. An older binary may reject a newer `PRAGMA user_version` even when its own files were safely restored.
-- **Primary cost dimension:** operator recovery and release risk.
-- **Current cost:** if a release fails after a v2→v3 schema upgrade, reverting only code or compiled artifacts can leave history and durable Shell activity unreadable by the previous server version. Restoring an older database may discard newer activity, and deleting `history.db` loses independently retained Shell-presence continuity.
-- **Evidence:** client-identity work introduces two nullable columns and SQLite schema v3. A frozen historical v2 fixture verifies forward upgrade, but does not prove rollback compatibility. The artifact-switch debt (`bun knowledge/main.ts show architecture.map.production_release_switch`) is separate from database recovery.
-- **Cost mechanism:** persistent schema version advances in place while the deploy path lacks a version-aware database backup/compatibility gate and recovery instructions. Observability is best-effort, so a history-store failure can coexist with a seemingly operational MCP host-tool service.
-- **Reachable better state:** define a narrow release-time schema preflight and bounded backup/restore procedure, or an explicitly supported N−1 read-compatibility window. Ensure rollback includes preserved `shell_activity` semantics and WAL sidecars, without adding a generic migration framework.
-- **Governing constraint:** operators can recover or deliberately accept a documented history gap after a failed release without accidentally treating a code rollback as a safe database rollback.
-- **Scope discovery:** include `SCHEMA_VERSION`, startup migration/transaction semantics, persistent history and `shell_activity`, WAL/shm files, gzip retention, service restart, build artifact rollback, degraded-state signaling, and the frozen v2 fixture.
-- **Repair direction:** coordinate with artifact release-atomicity work to design and test one real upgrade→failed-deploy→rollback exercise. Do not add reverse SQL migrations casually where writes under the new schema could be lost.
-- **Exit criteria:** a failed v3 rollout has a documented and tested restore/compatibility path that preserves defined history and Shell activity guarantees, with a concrete failure signal if recovery is impossible.
-- **Priority:** medium; the mismatch arises at every schema-changing release, but a broad migration subsystem is not justified for the current one-process service.
-
 ## Search Wrappers Can Be Bypassed Deliberately
 
 User overrides are higher precedence than repository wrappers and `--unsafe` disables the search budget.
