@@ -136,7 +136,6 @@ export const migration = new Debt({
   summary: "Detailed architecture views and operating instructions still carry contracts not represented by checked objects.",
   concerns: [connection, workspace, execution, upstream, observability, console_ui, engineering],
   text: [
-    "The operator manual and project operations guide both state terminal defaults by hand, so changing a default still needs coordinated edits.",
     "Give each contract one checked owner and let reader-facing documents link to it or render from it without redefining it.",
     "Retire the legacy navigator and its verification entry after transferring the remaining unique contracts and checks and replacing the inbound routes.",
   ],

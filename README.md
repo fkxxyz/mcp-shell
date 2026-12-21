@@ -46,7 +46,7 @@ Each call returns `status`: `ready` (the program appears to be waiting for input
 
 Terminals use `TERM=dumb`, 200 columns, and `PAGER=cat`. gdb should be started with pagination off. Input is limited to 4,000 bytes per call; put larger content in a file with `write` and load it with the program's own command. Prefer SSH keys over typed passwords; pass `secret: true` when a password must be sent so it is redacted in tool history.
 
-A terminal that no `terminal_send` touches for `idle_timeout` seconds (default `TERMINAL_IDLE_TIMEOUT`, 1800) is stopped; an expired or exited terminal stays readable for five minutes. At most `TERMINAL_MAX_COUNT` terminals exist (default 8). Terminals end when the server restarts. They require a PTY backend: `@lydell/node-pty` installs a prebuilt binary through an optional per-platform package, so do not install with `--omit=optional`; without it the terminal tools are simply not offered. Linux and macOS only.
+Terminals can stop due to [idle expiry](#terminal-limits) and do not survive a server restart. They require a PTY backend: `@lydell/node-pty` installs a prebuilt binary through an optional per-platform package, so do not install with `--omit=optional`; without it the terminal tools are simply not offered. Linux and macOS only.
 
 ## Security
 
@@ -132,8 +132,6 @@ TOOL_LOG_DIR=
 TOOL_LOG_MAX_CALLS=10000
 WEB_PASSWORD=
 OBSERVABILITY_TOKEN=
-TERMINAL_MAX_COUNT=8
-TERMINAL_IDLE_TIMEOUT=1800
 ```
 
 `TOOL_LOG_MAX_CALLS` bounds complete retained tool-call history. Each retained call keeps compact indexed metadata plus its compressed full payload; when the count is exceeded, the oldest complete calls retire by invocation start order. Latest completed Shell activity and client-session/Shell usage relationships are retained independently so activity status survives call-history eviction and restart. They share `history.db`; deleting that database or `TOOL_LOG_DIR` also deletes this activity state.
@@ -153,6 +151,14 @@ Aliases are equivalent names for the same protected MCP resource, not separate a
 The `resource` indicator itself is optional. A request that omits it names `PUBLIC_BASE_URL`, and a grant may name different accepted identifiers at authorization, exchange, and refresh — AWS Quick, for example, sends the indicator only at token exchange, with the MCP endpoint URL. Configure every identifier a client will use, including the `/mcp` endpoint form, as an alias.
 
 The simplest tunnel deployment can still use `MODE=local` with no built-in OAuth. Use remote mode plus resource aliases when the tunneled endpoint must retain mcp-shell OAuth, such as when the same instance also serves other authenticated network clients.
+
+### Terminal limits
+
+The terminal settings are optional. Set `TERMINAL_MAX_COUNT` to limit running and retained exited terminals together, and `TERMINAL_IDLE_TIMEOUT` to change the default idle period in seconds. Use `idle_timeout` on `terminal_start` to override the idle period for one terminal.
+
+Collect unread output promptly after exit; retention is temporary and a new terminal can evict the oldest exited record. If all slots are running, close one before starting another.
+
+See the [startup defaults](src/config.ts) for unset settings. For the idle clock, override bound and exit retention, run `bun knowledge/main.ts show architecture.lifetimes.terminal_expiry`.
 
 ### Upstream MCP servers (optional)
 
