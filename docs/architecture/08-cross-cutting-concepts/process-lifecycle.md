@@ -49,7 +49,7 @@ The three-second window is a completion opportunity, not a delay applied to ever
 
 ## Interactive Terminals
 
-Terminals are not tool invocations: they outlive the call that created them. Only their waits (`terminal_start`, `terminal_send`) are admitted invocations, and those are shutdown-cancellable. `TerminalManager` stops its idle sweep and refuses new terminals when application close begins; the terminals' processes are registered with `ProcessSupervisor`, so the existing close sequence hangs them up. They are not drained and receive no three-second grace, so a shutdown with only idle terminals proceeds immediately. See [Interactive Terminal Session](../06-runtime-view/interactive-terminal-session.md).
+Terminals are not tool invocations: they outlive the call that created them. Only their waits (`terminal_start`, `terminal_send`) are admitted invocations, and those are shutdown-cancellable. `TerminalManager` stops its idle sweep and refuses new terminals when application close begins; the terminals' processes are registered with `ProcessSupervisor`, so the existing close sequence hangs them up. They are not drained and receive no three-second grace, so a shutdown with only idle terminals proceeds immediately. For terminal waits and cancellation, query `bun knowledge/main.ts show architecture.terminal.wait_outcome`.
 
 ## systemd Contract
 

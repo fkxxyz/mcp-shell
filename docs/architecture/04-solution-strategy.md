@@ -54,7 +54,7 @@ Two narrow host control points cover cross-tool rules: `FileMutationCoordinator`
 
 ## Interactive Terminals
 
-`bash` runs one command to completion. Programs that wait for input (debuggers, `ssh` logins, REPLs) run as terminals: process-local programs on a pseudo-terminal that agents drive across several calls with `terminal_start`, `terminal_send`, `terminal_close`, and `terminal_list`. Completion of each exchange is inferred from the output stream, not signaled, so the strategy favors a small tool surface, a generic default rule, and bounded lifetimes, count, and memory so that a forgotten terminal cannot accumulate. The runtime is `src/terminal/`, separate from its MCP adapter. See [Interactive Terminals](09-architecture-decisions/interactive-terminals.md).
+`bash` runs one command to completion. Programs that wait for input (debuggers, `ssh` logins, REPLs) run as terminals: process-local programs on a pseudo-terminal that agents drive across several calls with `terminal_start`, `terminal_send`, `terminal_close`, and `terminal_list`. Completion of each exchange is inferred from the output stream, not signaled, so the strategy favors a small tool surface, a generic default rule, and bounded lifetimes, count, and memory so that a forgotten terminal cannot accumulate. The runtime is `src/terminal/`, separate from its MCP adapter. See `bun knowledge/main.ts show architecture.terminal.ready` for the completion rule and rejected alternatives.
 
 ## Durable Shell Execution Context
 

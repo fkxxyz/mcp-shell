@@ -344,6 +344,27 @@ test("password-like prompts at the transcript tail are detected", async () => {
   await manager.closeTerminal(1, terminal.id);
 });
 
+test("cancelling a send preserves its write and unread output without stopping the terminal", async () => {
+  const { manager, ptys } = setup();
+  const { terminal } = await startShell(manager, ptys);
+  try {
+    const controller = new AbortController();
+    const waiting = manager.send(1, terminal.id, { input: "next", prompt: "future>", signal: controller.signal });
+    ptys[0].emit("working\n");
+    controller.abort();
+    await assert.rejects(waiting, /aborted/);
+    assert.deepEqual(ptys[0].writes, ["next\r"]);
+    assert.deepEqual(ptys[0].kills, []);
+    assert.equal(manager.list(1)[0].status, "running");
+    const { result } = await manager.send(1, terminal.id, { timeout: 0 });
+    assert.equal(result.text, "working\n");
+    assert.equal(result.carriedOver, true);
+    assert.equal((await manager.send(1, terminal.id, { timeout: 0 })).result.text, "");
+  } finally {
+    await manager.closeTerminal(1, terminal.id);
+  }
+});
+
 test("an aborted start closes the terminal because the caller never learns its ID", async () => {
   const { manager, ptys } = setup();
   const controller = new AbortController();

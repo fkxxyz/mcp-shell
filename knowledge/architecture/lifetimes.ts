@@ -33,6 +33,8 @@ export const terminal_expiry = new Scenario({
     "A terminal_send wait timeout returns control without ending the process.",
     "Sending touches the idle clock; a wait in progress is exempt.",
     "Program output alone does not extend the deadline.",
+    "One five-second sweep runs while records exist; the default idle period is 1800 seconds and overrides are positive, up to the larger of the configured default and 24 hours.",
+    "TERMINAL_MAX_COUNT bounds running and retained records together (default eight); when full, evict the oldest exited record or refuse a new start.",
     "On a sweep after expiry the manager stops the process and retains its exited record for five minutes, subject to explicit close or capacity eviction.",
     "Separately, the activity display uses running tool invocations and the time of the last Shell event.",
     "Its five-minute quiet window does not terminate a terminal or delete the durable Shell.",

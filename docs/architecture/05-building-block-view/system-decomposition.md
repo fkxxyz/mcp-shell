@@ -109,7 +109,7 @@ Shell-aware tools require `shell_id`, resolve it through `ShellStore`, and root 
 
 ## Interactive Terminals (`src/terminal/`)
 
-The runtime for long-lived interactive programs. It depends only on `src/host/` and `src/command-path.ts`; it never imports `tools/`, `mcp/`, or `observability/`. Behavior is defined in [Interactive Terminal Session](../06-runtime-view/interactive-terminal-session.md); rationale is in [Interactive Terminals](../09-architecture-decisions/interactive-terminals.md).
+The runtime for long-lived interactive programs. It depends only on `src/host/` and `src/command-path.ts`; it never imports `tools/`, `mcp/`, or `observability/`. Query `bun knowledge/main.ts show architecture.terminal.turn` for the interaction and its design decisions.
 
 - `pty.ts`: the four-member `PtyProcess` port (pid, byte-delivering data callback, exit callback, write, kill), the adapter over `@lydell/node-pty`, and the startup availability probe. It is the only module that imports the PTY backend.
 - `transcript.ts`: streaming UTF-8 decoding, ANSI cleaning, the bounded cleaned transcript with absolute offsets, and the delivery cursor. It has no timers.
