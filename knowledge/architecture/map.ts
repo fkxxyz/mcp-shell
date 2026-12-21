@@ -10,6 +10,7 @@ export const execution = new SourcePart({
     "Cross-tool path resolution and file-mutation coordination live in src/host/paths.ts and src/host/file-mutation-coordinator.ts.",
     "src/lsp/connection.ts owns child stdio and JSON-RPC; src/lsp/client.ts builds document and feature semantics on that port.",
     "The MCP-facing selector, reusable client manager and workspace-edit adapter are in src/tools/lsp.ts.",
+    "LSP rename applies the returned workspace edit to files through the shared mutation coordinator, rather than only returning a list of suggested changes.",
     "src/terminal needs host process coordination and command policy, not the MCP, tool or observability modules.",
     "The manager owns the registry of Shell-scoped terminals and sweep; each terminal owns its child, busy state and deadline.",
     "The transcript owns decoding and cursor position without timers; prompt waiting owns the clock; keys map names to bytes.",

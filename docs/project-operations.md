@@ -15,6 +15,8 @@ The MCP server exposes application-owned file and shell tools, a structured patc
 
 ## Architecture Workflow
 
+For language servers and interactive terminals, run `bun knowledge/main.ts area execution`; for how the Web Console ships, run `bun knowledge/main.ts show architecture.console.application`. For what the read API exposes about tool calls and terminals, run `bun knowledge/main.ts show architecture.observation.read_models`.
+
 To consult the remaining architecture views, start with:
 
 ```sh
@@ -90,11 +92,7 @@ The repository command layer wraps `rg`, `find`, `fd`, and `grep` with a 200ms w
 - Static OAuth client registrations share one owner password and full host authority; there are no user accounts, client-specific tool permissions, or dynamic client registration.
 - OAuth behavior is a deliberately minimal implementation, not a general-purpose identity provider.
 - Authorization grants the advertised `full` scope. Registered tools include arbitrary shell execution and file operations as the server process user; Shell roots are relative-path bases rather than filesystem sandboxes, and absolute paths remain accepted.
-- LSP tools require compatible language servers and project LSP configuration. Rename applies returned workspace edits directly.
 - Token state is shared through a local JSON file, not a database or distributed store. Multiple server instances are not coordinated.
-- The Web Console and backend are one repository, one release, one origin, and one production deployment unit; there is no independent frontend service or SSR layer.
 - The versioned Observability API is read-only and is a first-class interface for scripts, monitors, agents, and the Web Console. The first API or Web mutation requires an explicit security reassessment rather than inheriting the current read authority automatically.
 - For the outstanding release-switch limitation, see `bun knowledge/main.ts show architecture.map.production_release_switch`.
 - For the separate database recovery limitation after a schema upgrade, see `bun knowledge/main.ts show architecture.history.schema_upgrade_recovery`.
-
-- Interactive terminals are POSIX-only. Output readiness is inferred heuristically, delivered output is not re-readable, and terminals are not visible through the Observability API. The PTY backend is a prebuilt optional native addon; without it the terminal tools are not registered.
