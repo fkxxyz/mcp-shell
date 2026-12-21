@@ -85,20 +85,6 @@ Control: store logs under owner-controlled local paths with restrictive permissi
 - **Exit criteria:** either an authenticated OAuth client identifier is available in the required audit views with migration and privacy behavior tested, or the absence of client-level attribution is explicitly accepted for the supported operations model.
 - **Priority:** low until operators need to investigate incidents by OAuth registration; independent grant revocation works without this field.
 
-## External Observability API Compatibility Lacks an Independent Contract Baseline
-
-- **Root cause:** `/api/v1/*` is a supported interface for independently released clients, but its declared shapes and expectations are maintained mainly as shared server/Web TypeScript DTOs, evolving black-box HTTP tests, and prose. No independently held version-1 baseline is compared with proposed changes.
-- **Primary cost dimension:** external integration reliability and compatibility-review effort.
-- **Current cost:** a maintainer can update server, bundled Web client, DTOs, and tests together and pass `npm run verify` while accidentally removing or redefining a field, error, SSE event, or cursor rule that an external client still relies on. Compatibility review consequently depends on remembering the prior deployed interface.
-- **Evidence:** the Observability API migration introduced `/api/v1`, shared DTOs in `src/contracts/observability.ts`, contract-oriented tests in `test/observability-api.test.ts`, and explicit v1 compatibility guidance, but no executable comparison to a frozen previous-version contract.
-- **Cost mechanism:** a changing implementation and its simultaneously changing tests cannot independently prove preservation of an older public contract; versioning alone does not bound drift.
-- **Reachable better state:** retain a small, machine-checkable v1 contract baseline for routes, significant response/event schemas, nullability, errors, and cursor semantics, with CI checking compatibility against the prior supported contract. Choose the lightest workable format (schema, selected golden contract snapshots, or OpenAPI); SDK generation and a generic API platform are not prerequisites.
-- **Governing constraint:** a routine internal refactor cannot silently break an independently released v1 client while existing v1 support is claimed.
-- **Scope discovery:** include all `/api/v1` routes, JSON/SSE DTOs, response headers, authentication and error matrices, pagination, existing integration tests, Web consumption, and published API guidance; identify which assertions already have distinct proof ownership before adding a baseline.
-- **Repair direction:** inventory the stable public contract and capture it once at the narrowest sufficient boundary, then compare future revisions to that baseline instead of duplicating every integration test as an additional fixture.
-- **Exit criteria:** a representative breaking change to a supported v1 field, nullability rule, error, endpoint, or SSE shape fails a compatibility check even when implementation and bundled client are modified in lockstep; additive changes still pass.
-- **Priority:** medium; independently released consumers are now an explicit product goal, so silent breakage can create recurring integration failures, but no existing external compatibility incident has been reported.
-
 ## Read-Only Observability Credentials Expose More Than Minimal Monitoring Needs
 
 - **Root cause:** remote `OBSERVABILITY_TOKEN` and configured Web Basic authority share one undifferentiated read scope across current activity, Shell inventory, retained call history, and full payload detail.

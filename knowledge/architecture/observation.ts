@@ -67,6 +67,19 @@ export const read_models = new Scenario({
   ],
 });
 
+export const external_compatibility_baseline = new Debt({
+  summary: "The versioned observability API has no independently retained wire contract checked against new releases.",
+  concerns: [observability, public_api],
+  text: [
+    "The shared DTOs and same-revision Web client describe current shapes.",
+    "Existing tests catch current field, pagination and stream regressions, not all changes to what an older external client expects.",
+    "Server, DTOs, bundled client and test assertions can change together and pass while removing or redefining wire behavior an independently released client still uses.",
+    "The frozen SQLite fixtures check database upgrades, not the HTTP contract.",
+    "Keep one small released v1 reference, independent of the candidate's DTOs and expectations, for representative JSON fields and nullability, opaque cursor round trips and end of pagination, and the SSE snapshot and call-event lifecycle.",
+    "Close when a compatible addition passes and changing a required field, pagination behavior or SSE lifecycle fails the separate compatibility check even if the current client and behavior tests changed with the server.",
+  ],
+});
+
 export const terminal_inventory = new Debt({
   summary: "A read-only observer cannot tell which terminals are still running without an MCP client or separate host inspection.",
   concerns: [observability, public_api],
