@@ -16,7 +16,7 @@ import { createApp } from "../src/http/app.js";
 import { InvocationGate } from "../src/tools/invocation-gate.js";
 import { UpstreamSet, registerUpstreamTools } from "../src/upstream/proxy.js";
 
-type FakeUpstream = { url: URL; port: number; close(): Promise<void> };
+type FakeUpstream = { url: URL; port: number; requests: string[]; close(): Promise<void> };
 
 function buildFakeServer(extraTools: string[] = []): McpServer {
   const server = new McpServer({ name: "fake-upstream", version: "0.0.1" });
@@ -48,10 +48,12 @@ function buildFakeServer(extraTools: string[] = []): McpServer {
 
 async function startFakeUpstream(port = 0, extraTools: string[] = []): Promise<FakeUpstream> {
   const sessions = new Map<string, StreamableHTTPServerTransport>();
+  const requests: string[] = [];
   const http: Server = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
     const body = chunks.length > 0 ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : undefined;
+    if (typeof body?.method === "string") requests.push(body.method);
     const sessionId = req.headers["mcp-session-id"];
     let transport = typeof sessionId === "string" ? sessions.get(sessionId) : undefined;
     if (!transport) {
@@ -75,6 +77,7 @@ async function startFakeUpstream(port = 0, extraTools: string[] = []): Promise<F
   const actual = (http.address() as AddressInfo).port;
   return {
     port: actual,
+    requests,
     url: new URL(`http://127.0.0.1:${actual}/mcp`),
     close: () => new Promise<void>((resolve) => {
       http.closeAllConnections();
@@ -123,6 +126,22 @@ test("proxied tools are listed with their schema and annotations and forwarded",
   assert.notEqual(result.isError, true);
 });
 
+test("downstream sessions share one upstream handshake and discovery", async (t) => {
+  const upstream = await startFakeUpstream();
+  t.after(() => upstream.close());
+  const set = await UpstreamSet.connect({ timeoutMs: 2_000, upstreams: [{ name: "fake", url: upstream.url }] });
+  t.after(() => set.close());
+  const clients = await Promise.all([connectClient(set), connectClient(set)]);
+  t.after(() => Promise.all(clients.map((client) => client.close())));
+  for (const [i, client] of clients.entries()) {
+    assert.ok((await client.listTools()).tools.some(({ name }) => name === "echo"));
+    assert.equal(textOf(await client.callTool({ name: "echo", arguments: { text: String(i) } })), String(i));
+  }
+  assert.equal(upstream.requests.filter((m) => m === "initialize").length, 1);
+  assert.equal(upstream.requests.filter((m) => m === "tools/list").length, 1);
+  assert.equal(upstream.requests.filter((m) => m === "tools/call").length, 2);
+});
+
 test("upstream tool errors pass through as isError results", async (t) => {
   const upstream = await startFakeUpstream();
   t.after(() => upstream.close());
@@ -147,6 +166,7 @@ test("a slow upstream call times out without retrying", async (t) => {
   const result = await client.callTool({ name: "slow", arguments: {} });
   assert.equal(result.isError, true);
   assert.equal(textOf(result), "upstream fake timed out");
+  assert.equal(upstream.requests.filter((m) => m === "tools/call").length, 1);
 });
 
 test("oversized upstream text is truncated with a notice", async (t) => {
@@ -174,11 +194,14 @@ test("reconnects on the next call after the upstream restarts, without replaying
   assert.equal(down.isError, true);
   assert.equal(textOf(down), "upstream fake unavailable");
 
-  const restarted = await startFakeUpstream(first.port);
+  const restarted = await startFakeUpstream(first.port, ["added_later"]);
   t.after(() => restarted.close());
   const up = await client.callTool({ name: "echo", arguments: { text: "b" } });
   assert.equal(up.isError, undefined);
   assert.equal(textOf(up), "b");
+  assert.equal(restarted.requests.filter((m) => m === "tools/call").length, 1);
+  assert.equal(restarted.requests.includes("tools/list"), false);
+  assert.ok(!(await client.listTools()).tools.some(({ name }) => name === "added_later"));
 });
 
 test("startup fails when an upstream is unreachable", async () => {

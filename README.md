@@ -168,9 +168,7 @@ upstreams:
     url: http://127.0.0.1:9100/mcp
 ```
 
-Only Streamable HTTP upstreams are supported. The file is optional; without it no upstreams are loaded. Every upstream must be reachable when mcp-shell starts, otherwise startup fails. A tool name that repeats a built-in tool or another upstream's tool also fails startup, so names are never prefixed or renamed. Proxied tools keep their upstream name, description, and annotations.
-
-All MCP sessions share one connection per upstream. After a transport failure, the next call reconnects; the failed call is not retried. Proxied calls are not recorded in tool history or the Web Console. Upstream tools run with the same full host authority as built-in tools, so put only trusted servers in this file. The file must not reference this server itself. Upstream tool sets are fixed at startup; restart mcp-shell after an upstream's tools change.
+Use file mode `0600` and configure only trusted Streamable HTTP services. They must be running before mcp-shell starts and offer names distinct from built-in and other upstream tools. Restart mcp-shell after changing the file or a tool catalogue. Diagnose proxied calls in the process or upstream logs, not the Web Console. For sharing, results and retry semantics use `bun knowledge/main.ts show architecture.upstream.call`.
 
 ## Build and run
 

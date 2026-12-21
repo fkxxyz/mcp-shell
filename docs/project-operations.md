@@ -19,7 +19,7 @@ The MCP server exposes application-owned file and shell tools, a structured patc
 - `src/contracts/` owns shared JSON/SSE DTO shapes for the versioned Observability API without exposing backend implementation objects.
 - `src/tools/` contains modular MCP registrations and tool adapters. `basic.ts` registers application-owned `read`, `write`, `edit`, and `bash` implementations under `src/tools/basic/`; `apply-patch.ts` owns structured patching, while `lsp.ts` owns LSP server/config selection, reusable-client management, workspace-edit application, formatting, and MCP presentation.
 - `src/lsp/` contains the reusable LSP runtime boundaries: `connection.ts` owns stdio/JSON-RPC lifecycle, while `client.ts` owns initialization, capabilities, document synchronization, feature requests, and diagnostics convergence.
-- `src/upstream/` proxies optional unauthenticated Streamable HTTP upstreams: `config.ts` validates `upstreams.yaml`, `connection.ts` shares one client per upstream, and `proxy.ts` registers their startup-fetched tools. See `docs/architecture/09-architecture-decisions/upstream-mcp-proxy.md`.
+- `src/upstream/`: query `bun knowledge/main.ts area upstream` for discovery, shared connections and invocation semantics.
 - `src/host/` contains narrow cross-tool host mechanisms for path resolution, structured file-mutation coordination, and supervised child-process lifecycle. `ProcessSupervisor` tracks any `SupervisedProcess` (including PTY terminals) and owns the single graceful-signal, wait, `SIGKILL` termination ladder.
 - For Shell, session and terminal ownership on reconnect or restart, run `bun knowledge/main.ts show architecture.lifetimes.reconnect_or_restart`. For interactive input and output, run `bun knowledge/main.ts show architecture.terminal.turn`; for waits and cancellation, query `architecture.terminal.wait_outcome`.
 - `web/` is the React + TypeScript Web Console built by Vite. TanStack Router owns routes, TanStack Query owns request-derived server state, and the Activity feature keeps SSE/live ordering logic feature-local.
@@ -77,7 +77,7 @@ bun archdoc.ts check
 
 ## Configuration
 
-Configuration files: `~/.mcp-shell/env`, in remote mode `~/.mcp-shell/oauth-clients.yaml`, and optional `~/.mcp-shell/upstreams.yaml` for upstream MCP servers (Streamable HTTP only; any unreachable upstream or tool-name collision fails startup; no name prefixes). On first start, the app creates templates and exits; replace placeholders before restarting. Existing process environment variables override values from `env`.
+Configuration files: `~/.mcp-shell/env`, in remote mode `~/.mcp-shell/oauth-clients.yaml`, and optional `~/.mcp-shell/upstreams.yaml` for upstream MCP servers. On first start, the app creates templates and exits; replace placeholders before restarting. Existing process environment variables override values from `env`.
 
 Required settings:
 
@@ -125,5 +125,4 @@ npm run dev
 - The versioned Observability API is read-only and is a first-class interface for scripts, monitors, agents, and the Web Console. The first API or Web mutation requires an explicit security reassessment rather than inheriting the current read authority automatically.
 - User-level systemd lifecycle policy has a repository-owned install/check path, but production build artifacts are still updated in place rather than switched atomically as a release unit.
 
-- Upstream proxying is Streamable HTTP only and fixed at startup. Each upstream has one connection shared by all MCP sessions, so upstreams must be stateless or tolerate concurrent callers. Proxied calls are not recorded in tool history, and upstream tools carry full host authority.
 - Interactive terminals are POSIX-only. Output readiness is inferred heuristically, delivered output is not re-readable, and terminals are not visible through the Observability API. The PTY backend is a prebuilt optional native addon; without it the terminal tools are not registered.

@@ -122,11 +122,7 @@ The manager is created by `src/http/app.ts` with the application runtime. When t
 
 ## Upstream MCP Proxy (`src/upstream/`)
 
-- `config.ts`: parsing and validation of optional `~/.mcp-shell/upstreams.yaml`, including rejection of non-HTTP schemes, embedded credentials, and self-reference;
-- `connection.ts`: one shared Streamable HTTP client per upstream, reconnect-on-next-call after transport failure, and timeout mapping;
-- `proxy.ts`: startup tool-list fetch, conversion of upstream JSON Schema, registration of proxied tools through the invocation gate, and result bounding.
-
-Startup fails if an upstream is unreachable or a proxied tool name collides with another tool. See `09-architecture-decisions/upstream-mcp-proxy.md`.
+The maintained catalogue, transport and invocation contracts are under `bun knowledge/main.ts area upstream`.
 
 ## Command Policy (`src/command-path.ts`, `bin/`)
 
