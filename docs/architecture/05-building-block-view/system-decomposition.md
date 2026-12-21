@@ -126,7 +126,7 @@ The maintained catalogue, transport and invocation contracts are under `bun know
 
 ## Command Policy (`src/command-path.ts`, `bin/`)
 
-`applyCommandPath` pins user command overrides first and repository command wrappers second. `resolveExecutable` resolves a command against the exact cwd and effective environment used for execution, including platform-specific executable rules. The repository wrappers currently bound `rg`, `grep`, `find`, and `fd` unless `--unsafe` is supplied.
+See `architecture.commands.search_order` for environment precedence and `architecture.commands.language_server_launch` for configuration and workspace resolution. Operator guidance for repository search commands is in [the command wrapper manual](../../../bin/README.md).
 
 ## Observability (`src/observability/`)
 

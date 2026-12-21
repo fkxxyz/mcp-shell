@@ -190,7 +190,8 @@ test("LSP selection resolves executables from the effective launch environment",
   const projectConfig = join(project, ".pi");
   const userBin = join(dir, "user-bin");
   const envBin = join(dir, "env-bin");
-  const toolsDir = join(project, "tools");
+  const workspace = join(project, "packages", "nested");
+  const toolsDir = join(workspace, "tools");
   const pinnedExecutable = join(userBin, "mcp-shell-test-language-server");
   const envExecutable = join(envBin, "mcp-shell-env-language-server");
   const relativeExecutable = join(toolsDir, "relative-language-server");
@@ -201,7 +202,8 @@ test("LSP selection resolves executables from the effective launch environment",
   await writeFile(join(project, "package.json"), "{}\n");
   await writeFile(join(project, "example.ts"), "const symbol = 1;\n");
   await writeFile(join(project, "example.foo"), "symbol\n");
-  await writeFile(join(project, "example.bar"), "symbol\n");
+  await writeFile(join(workspace, "package.json"), "{}\n");
+  await writeFile(join(workspace, "example.bar"), "symbol\n");
   for (const executable of [pinnedExecutable, envExecutable, relativeExecutable]) {
     await writeFile(executable, "#!/bin/sh\n");
     await chmod(executable, 0o755);
@@ -238,7 +240,7 @@ test("LSP selection resolves executables from the effective launch environment",
     const shellId = (created.structuredContent as { shell_id?: unknown } | undefined)?.shell_id;
     assert.equal(typeof shellId, "number");
 
-    for (const filePath of ["example.ts", "example.foo", "example.bar"]) {
+    for (const filePath of ["example.ts", "example.foo", "packages/nested/example.bar"]) {
       const result = await client.callTool({
         name: "lsp_symbols",
         arguments: {
@@ -260,6 +262,7 @@ test("LSP selection resolves executables from the effective launch environment",
     assert.equal(manager.launches[0]?.executable, pinnedExecutable);
     assert.deepEqual(manager.launches[0]?.args, ["--stdio"]);
     assert.equal(manager.launches[1]?.executable, envExecutable);
+    assert.equal(manager.launches[2]?.cwd, workspace);
     assert.equal(manager.launches[2]?.executable, relativeExecutable);
   } finally {
     await client.close().catch(() => {});
