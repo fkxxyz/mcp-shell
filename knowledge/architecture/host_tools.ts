@@ -18,6 +18,7 @@ export const local_contract = new Decision({
   ],
   text: [
     "Node supplies ordinary filesystem and child-process primitives; edit and apply_patch share a maintained diff library for diagnostics, not a shared matching contract.",
+    "MCP tool annotations describe intent to the client; they do not enforce operating-system permissions.",
     "Fuzzy matching, agent-session environment projection, output spill files and agent rendering are not compatibility requirements.",
     "Reassess if the service needs interchangeable host implementations or cross-process coordination.",
   ],

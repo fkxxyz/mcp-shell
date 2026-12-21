@@ -1,5 +1,5 @@
-import { Debt, Node } from "../_meta.ts";
-import { access, inspect, maintain, reuse_directory, see_activity, tools } from "../requirements/product.ts";
+import { Debt, Node, Strategy } from "../_meta.ts";
+import { access, host_work, inspect, maintain, reuse_directory, see_activity, tools } from "../requirements/product.ts";
 import { SourcePart } from "../types.ts";
 
 export const execution = new SourcePart({
@@ -36,11 +36,17 @@ export const observability = new SourcePart({
     "Server and browser share only transport DTOs across the Web source boundary.",
   ],
 });
+export const single_host_runtime = new Strategy({
+  summary: "Compose host tools, transport sessions and activity readers in one service under the host owner.",
+  because: [host_work, maintain],
+  text: "One runtime can drain the work it admitted and close its own stores without coordinating other servers; clients need not share the lifetime of that runtime.",
+});
+
 export const connection = new SourcePart({
   summary: "Compose the single process, validate configuration and own HTTP, authorization, transport sessions and shutdown.",
   files: ["mcp-shell.ts", "src/main.ts", "src/config.ts"],
   directories: ["src/http", "src/auth", "src/mcp", "src/runtime"],
-  depends_on: [workspace, execution, upstream, observability], satisfies: [access],
+  depends_on: [workspace, execution, upstream, observability], because: [single_host_runtime], satisfies: [access],
   text: [
     "mcp-shell.ts enters src/main.ts: load configuration, await createApp, then bind the listener.",
     "The entry point owns process signals; tools do not select the listener or authorize clients.",
@@ -60,6 +66,7 @@ export const engineering = new SourcePart({
   directories: ["scripts", "test", "deploy", "docs", "knowledge"],
   files: [".gitignore", "AGENTS.md", "ARCHITECTURE-DOCUMENTATION-SYSTEM.md", "README.md", "archdoc.ts", "package-lock.json", "package.json", "tsconfig.json", "tsconfig.server.json"],
   satisfies: [maintain],
+  text: "npm run build produces both release artifacts; npm start runs the compiled Node entry point without a TypeScript or Vite watcher.",
 });
 export const service = new Node({
   summary: "One Node process on the owner's host serves MCP, its read API and the optional same-origin console assets.",

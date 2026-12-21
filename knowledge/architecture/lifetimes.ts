@@ -11,7 +11,7 @@ export const reconnect_or_restart = new Scenario({
     "Ending the transport removes its session, not the Shell or terminal.",
     "After server restart initialize again; transport IDs are not persisted.",
     "Client logical-session hints group activity records; they do not identify the transport or own its Shells.",
-    "A Shell is a database row (integer shell_id, directory, creation time), not a child process.",
+    "A Shell is a durable directory handle, not a process: SQLite inserts one row and looks it up by integer primary key instead of loading or rewriting the growing registry.",
     "Distinct IDs can name the same directory.",
     "MCP exposes no list or close operation for Shells.",
     "Reopening the same store restores the directory handles, not program state.",
