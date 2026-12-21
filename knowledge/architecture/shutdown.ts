@@ -55,12 +55,14 @@ export const children = new Scenario({
   text: [
     "A running terminal is not an active invocation; only its pending tool wait participates in invocation grace.",
     "The host supervisor uses a one-second grace per shutdown stop stage, first the registered graceful signal, then SIGKILL and a bounded final wait if still running.",
-    "Tool children normally receive SIGTERM and PTYs SIGHUP; POSIX group signalling can reach descendants in the tracked group but does not prove all descendants are gone.",
+    "Tool children normally receive SIGTERM and PTYs SIGHUP; POSIX shutdown can still stop the tracked group after its leader exits, without promising to stop children outside it.",
     "The LSP manager is separate: an initialized client allows one second for protocol shutdown, sends exit only on success and then allows one second for natural exit before its bounded OS fallback.",
   ],
   tests: [
     "test/process-supervisor.test.ts::close stops every tracked process with its own graceful signal",
     "test/process-supervisor.test.ts::stop and close stay bounded when a process survives SIGKILL",
+    "test/basic-local-tools.test.ts::bash timeout and supervisor shutdown terminate managed process groups",
+    "test/basic-local-tools.test.ts::supervisor kills surviving process-group descendants after the leader exits on TERM",
     "test/read-image-supervision.test.ts::process supervisor shutdown terminates an active read_image child",
     "test/shutdown-process.test.ts::SIGTERM hangs up running terminals with their background jobs and interrupts a waiting terminal_send",
     "test/lsp-client.test.ts::stop performs LSP shutdown request before exit and grants natural-exit grace once",

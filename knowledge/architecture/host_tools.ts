@@ -68,7 +68,8 @@ export const bootstrap = new Scenario({
   involves: [workspace], serves: [tools],
   text: [
     "create_shell validates an accessible absolute directory before allocating its ID.",
-    "The bootstrap includes global ~/.agents/AGENTS.md before the project-root AGENTS.md, where present, plus skill names and descriptions sorted by name.",
+    "The bootstrap includes each available guidance file, global ~/.agents/AGENTS.md before the project-root AGENTS.md; a missing file is normal.",
+    "The application supplies the same SkillCatalog to bootstrap and lazy loading; bootstrap lists names and descriptions by name without including skill bodies.",
     "Neither guidance nor skill contents enter the Shell database.",
     "SkillCatalog scans ~/.agents/skills then the selected checkout's .agents/skills.",
     "Within each source it visits names in JavaScript string order depth first, follows symlinks even outside the root, and tracks real directories and files to avoid cycles and duplicate visits.",
@@ -80,11 +81,13 @@ export const bootstrap = new Scenario({
   ],
   tests: [
     "test/shell.test.ts::createShell rejects invalid roots before allocating a shell",
+    "test/shell.test.ts::createShell returns concise bootstrap instructions without AGENTS.md",
     "test/shell.test.ts::createShell returns global AGENTS.md before project AGENTS.md",
     "test/shell.test.ts::createShell lists skill summaries without loading skill instructions into bootstrap",
     "test/skills.test.ts::SkillCatalog recursively discovers valid skills and deterministically lets the last valid duplicate win",
     "test/skills.test.ts::SkillCatalog follows directory and SKILL.md symlinks, preserves the logical skill directory, and terminates cycles",
     "test/skills.test.ts::SkillCatalog rescans on each load and uses exact case-sensitive names",
     "test/skills.test.ts::SkillCatalog combines global and project skills with project precedence and no cross-project leakage",
+    "test/skills.test.ts::MCP skill supports project-specific shell_id and legacy global-only loading",
   ],
 });

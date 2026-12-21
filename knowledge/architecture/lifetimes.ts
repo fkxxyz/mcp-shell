@@ -12,8 +12,8 @@ export const reconnect_or_restart = new Scenario({
     "After server restart initialize again; transport IDs are not persisted.",
     "Client logical-session hints group activity records; they do not identify the transport or own its Shells.",
     "A Shell is a durable directory handle, not a process: SQLite allocates increasing IDs without reusing committed IDs in that store.",
-    "Tool calls look up the integer primary key without loading the growing registry.",
-    "Distinct IDs can name the same directory.",
+    "Distinct IDs can name the same directory; reuse the handle, not the directory name.",
+    "Look up a supplied Shell ID by primary key; reject an unknown ID rather than choosing another directory.",
     "MCP exposes no list or close operation for Shells.",
     "Reopening the same store restores the directory handles, not program state.",
     "The application, not the transport, owns the terminal registry.",
@@ -24,6 +24,7 @@ export const reconnect_or_restart = new Scenario({
   tests: [
     "test/terminal-tools.test.ts::reinitializing MCP retains the Shell and its running terminal",
     "test/shell.test.ts::shell IDs persist and increase across store reopen",
+    "test/session-activity.test.ts::only a resolved Shell is linked by a failed invocation",
     "test/terminal-manager.test.ts::a closing manager refuses new terminals and the supervisor hangs up running ones",
   ],
 });
