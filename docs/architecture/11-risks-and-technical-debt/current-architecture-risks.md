@@ -131,21 +131,6 @@ Process restart ends all MCP sessions while durable Shell state and OAuth access
 
 Control: clients must reinitialize MCP sessions after reconnect. Do not infer MCP session continuity from Shell or token continuity.
 
-## Host Process-Tree Lifecycle Is Split Across Tool Runtimes
-
-- **Root cause:** application-owned external processes do not share one complete process-tree lifecycle primitive. Bash/image subprocesses use `ProcessSupervisor`, while LSP clients own a separate process wrapper and protocol-aware stop path; platform-specific tree termination semantics therefore remain distributed.
-- **Primary cost dimension:** reliability and maintainability.
-- **Current cost:** changes to TERM/KILL escalation, descendant cleanup, platform behavior, or process ownership require reasoning across more than one implementation. Unix process groups can be converged even after their leader exits, but Windows tree-wide graceful termination has different capabilities and the LSP path can evolve independently from generic host-process policy.
-- **Evidence:** the shutdown repair had to add process-group liveness tracking to `ProcessSupervisor` and separately remove process-signal ownership from the LSP manager. The later LSP readiness repair then had to add protocol-correct `shutdown` request/response handling plus a natural-exit grace inside the LSP client/connection path while still retaining its separate TERM/KILL fallback. A regression test was required specifically for a TERM-ignoring descendant that survives after its group leader exits.
-- **Cost mechanism:** protocol lifecycle and OS process-tree lifecycle are now ordered more clearly in the LSP path, but the OS process-tree mechanics remain separately implemented. Each runtime can still independently evolve spawn/TERM/KILL/descendant semantics, creating divergence and repeated edge-case work without gaining product capability.
-- **Reachable better state:** keep LSP protocol/session semantics in the LSP layer but converge shared spawn/process-tree termination behavior behind the narrowest host-process primitive that can support both short-lived tools and long-lived protocol children. Explicitly define platform guarantees where Unix process groups and Windows process trees cannot offer identical semantics.
-- **Governing constraint:** every application-owned child tree has one explicit owner and one bounded termination policy; protocol-specific cleanup may precede that policy but must not create a competing OS-process lifecycle authority.
-- **Scope discovery:** include `ProcessSupervisor`, Bash, image normalization, LSP spawning/stopping, process groups, Windows `taskkill`, client abort/timeout behavior, application shutdown escalation, service-manager cgroup cleanup, and related tests.
-- **Progress:** interactive terminals register with `ProcessSupervisor` through its `SupervisedProcess` interface and share its `stop` ladder with a per-process graceful signal, so adding a long-lived child did not require a new shutdown policy. LSP remains separate.
-- **Repair direction:** first extract or extend only the shared process-tree mechanics demonstrated by current implementations. Do not force LSP protocol state into a generic supervisor or introduce a cross-platform abstraction that claims guarantees the host OS cannot provide.
-- **Exit criteria:** all application-owned child trees use one declared process-tree termination mechanism or explicitly documented platform-specific adapter, TERM/KILL/tree semantics have canonical tests, and adding a new child-process-backed tool does not require inventing another shutdown policy.
-- **Priority:** medium; LSP protocol cleanup is now correct and bounded, but duplicated OS lifecycle authority remains and platform divergence can recreate the same class of defect.
-
 ## Upstream Proxy Schema Pre-Validation Is Partial
 
 - **Root cause:** upstream tool schemas are converted with `fromJSONSchema`, which ignores keywords it does not model instead of rejecting them.

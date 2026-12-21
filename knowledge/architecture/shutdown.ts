@@ -58,6 +58,16 @@ export const standalone_stop_deadline = new Debt({
   ],
 });
 
+export const split_child_process_supervision = new Debt({
+  summary: "Tool children and language servers use separate OS process supervision policies that can drift.",
+  concerns: [execution, connection],
+  text: [
+    "Bash, image conversion and terminals register with ProcessSupervisor, while StdioLspConnection owns OS cleanup separately.",
+    "Keep the shutdown request and exit notification in LspClient; share only OS process ownership and cleanup, with platform limits stated explicitly.",
+    "Close when both runtime paths use one documented OS stop policy per supported platform and synthetic tests confirm single ownership and that LSP attempts protocol shutdown before OS cleanup.",
+  ],
+});
+
 export const children = new Scenario({
   summary: "Stop only resources the runtime owns, using each child's own graceful protocol before escalation.",
   serves: [finish_work], involves: [connection, execution, supervised_stop],
