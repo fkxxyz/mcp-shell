@@ -126,6 +126,15 @@ test("activity feed closes when pending events exceed its bounded queue", async 
   assert.equal(second?.call.id, "2");
   assert.equal(done, null);
 
+  const reopened = tracker.openFeed();
+  assert.deepEqual(
+    reopened.snapshot.workspaces[0]?.recentCalls.map((row) => row.id).sort(),
+    ["1", "2", "3"],
+    "the previously dropped event is represented by current state, not replayed",
+  );
+  tracker.started({ id: "4", tool: "read", cwd: "/workspace", startedAt: 4 });
+  assert.equal((await reopened.feed.next())?.call.id, "4");
+  reopened.feed.close();
   tracker.close();
 });
 

@@ -24,3 +24,16 @@ export const availability = new Criterion({
   summary: "Unavailable activity is a service error, not an empty or inactive result; queries do not replace the host tool's result.",
   of: read_activity, tests: ["test/observability-api.test.ts::activity storage failure returns 503 without replacing host tool results or history"],
 });
+
+export const resume_reading = new Criterion({
+  summary: "After a reader disconnects or falls behind, reopening the feed supplies a new current snapshot rather than a replay of missed events.",
+  of: read_activity, tests: [
+    "test/activity-tracker.test.ts::activity feed closes when pending events exceed its bounded queue",
+    "web/src/features/activity/activity-model.test.ts::treats snapshots as a quiet baseline and revisions only live call events",
+  ],
+});
+
+export const detail_lifetime = new Criterion({
+  summary: "A recent summary can outlive its payload; report unavailable detail instead of reconstructing it from a preview.",
+  of: read_activity, tests: ["test/tool-history.test.ts::a live summary can outlast its retained payload without reconstructing call detail"],
+});

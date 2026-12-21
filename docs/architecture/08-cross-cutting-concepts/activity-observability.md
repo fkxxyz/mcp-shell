@@ -185,64 +185,9 @@ Shell and session point reads use `ActivityService`, combining durable completio
 
 The wire contract and the distinction between current activity, session presence and retained history are owned by `architecture.observation.public_api` and `architecture.observation.read_models`. Use the [operator manual](../../../README.md#observability-api-and-web-console) for routes and examples.
 
-## Snapshot-to-Live Consistency
+## Live delivery and presentation
 
-Opening a live feed is atomic with respect to the in-process projection:
-
-1. register a bounded subscriber queue;
-2. capture the current snapshot synchronously;
-3. send the snapshot;
-4. drain events queued after snapshot capture; and
-5. continue live delivery.
-
-This avoids the snapshot/live race without durable event replay or `Last-Event-ID`.
-
-Each subscriber queue is bounded. A client that cannot drain its queue loses that stream instead of creating unbounded server memory. Reconnection obtains a fresh snapshot.
-
-## Browser State and Ordering
-
-The browser owns only presentation ordering.
-
-It maintains two groups:
-
-- ACTIVE: server-derived presence is still active;
-- EARLIER: otherwise.
-
-Repeated calls inside ACTIVE update content without moving the workspace. Promotion from EARLIER moves a workspace to the front of ACTIVE. The connection/reconnection snapshot establishes the browser's server-clock offset; delayed live events do not recalibrate that clock. A local timer compares server-provided `active_until` with that server-adjusted time so idle SSE connections still visually expire on time.
-
-The timer is a rendering mechanism, not an independent five-minute business rule.
-
-The Activity overview remains a dense workspace wall. Each workspace card shows at most five current-and-recent calls. Running calls are protected first; remaining slots use most recently completed calls. Shell identity stays row metadata rather than a grouping level.
-
-The browser attaches an ephemeral update revision to each live call. Snapshot calls begin at revision zero; subsequent lifecycle events increment the affected call revision. This signal is presentation-only and is neither persisted nor derived from wall-clock freshness.
-
-## Browser Implementation Boundary
-
-The Web Console is a React + TypeScript SPA built by Vite:
-
-    web/
-      index.html
-      src/
-        app/
-        routes/
-        features/
-          activity/
-            api.ts
-            activity-model.ts
-            ActivityProvider.tsx
-            components/
-        lib/
-        styles/
-
-`api.ts` consumes `/api/v1/*`. `activity-model.ts` owns stable two-tier ordering and event merge rules without React dependencies. `ActivityProvider` owns the long-lived SSE connection while navigation changes.
-
-TanStack Query owns historical reads. A completed SSE event invalidates affected Shell-history/workspace-Shell queries so the browser rereads authoritative history rather than reimplementing durable insertion or pagination.
-
-Shell detail composes paginated completed history with the bounded live-call overlay. It merges by call ID: running/live-only calls come from the Activity projection; once durable history contains the completed call, history fields become authoritative while the ephemeral live revision may remain.
-
-The live call overlay is still bounded by the per-workspace recent-call projection. It does not claim to enumerate arbitrarily many simultaneous call rows after reconnect; this is distinct from Shell **active presence**, which is now lifecycle-complete inside its active window.
-
-Tool inputs, outputs, errors, previews, and repository-controlled text are rendered as text rather than executable markup.
+The bounded snapshot handoff, reconnect and browser row reconciliation are owned by `architecture.console.follow_activity`; the application and routing boundaries are in `architecture.console.application` and `architecture.console.navigation`.
 
 ## Access Boundary
 

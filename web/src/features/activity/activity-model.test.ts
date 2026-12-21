@@ -232,6 +232,19 @@ describe("ActivityStore", () => {
     const finished = store.getShellCalls(1).find((item) => item.call.id === "live");
     expect(finished?.updateRevision).toBe(2);
     expect(finished?.call.status).toBe("success");
+
+    // Reconnect has no event cursor: a replacement snapshot discards stale rows and flashes.
+    store.replaceSnapshot({
+      server_time: new Date(base + 5_000).toISOString(),
+      active_window_ms: UI_FIXTURE_WINDOW_MS,
+      workspaces: [{
+        ...workspace("/work", base + 2_000),
+        recent_calls: [finishedCall],
+        recent_shells: [shell(1, base + 2_000)],
+      }],
+    });
+    expect(store.getShellCalls(1).map(({ call, updateRevision }) => [call.id, updateRevision]))
+      .toEqual([["live", 0]]);
   });
 
   it("projects bounded live calls by shell without leaking calls from sibling shells", () => {

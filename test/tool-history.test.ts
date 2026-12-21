@@ -380,6 +380,30 @@ test("history persistence failure never replaces tool success or the original to
   }
 });
 
+test("a live summary can outlast its retained payload without reconstructing call detail", async () => {
+  await withToolHistory(1, async ({ dir, store, tracker, recorder }) => {
+    const shells = await ShellStore.open(dir, join(dir, "shells.db"));
+    try {
+      const shell = shells.create("/fixture");
+      const query = new ObservabilityQuery(shells, store, tracker, new ActivityService(store));
+      const run = (n: number) => recorder.run(
+        { tool: "read", input: { n }, shellId: shell.id, cwd: shell.cwd }, async () => ({ n }),
+      );
+      await run(1);
+      const id = query.listShellCalls(shell.id, 1).items[0]!.id;
+      await run(2);
+      assert.ok(tracker.getCall(id));
+      assert.equal(query.listShellCalls(shell.id, 10).items.some((row) => row.id === id), false);
+      await assert.rejects(query.getToolCall(id), { status: 410, code: "tool_call_payload_unavailable" });
+      await run(3);
+      assert.equal(tracker.getCall(id), undefined);
+      await assert.rejects(query.getToolCall(id), { status: 404, code: "tool_call_not_found" });
+    } finally {
+      shells.close();
+    }
+  }, 2);
+});
+
 async function withToolHistory(
   maxCalls: number,
   callback: (context: {
@@ -388,10 +412,11 @@ async function withToolHistory(
     tracker: ActivityTracker;
     recorder: ToolCallRecorder;
   }) => Promise<void>,
+  liveLimit = maxCalls,
 ): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), "mcp-tool-history-test-"));
   const store = new ObservabilityStore(dir, maxCalls);
-  const tracker = new ActivityTracker(maxCalls);
+  const tracker = new ActivityTracker(liveLimit);
   const recorder = new ToolCallRecorder(store, tracker, new ActivityService(store));
   await store.initialize();
 
