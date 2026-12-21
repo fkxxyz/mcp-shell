@@ -363,17 +363,6 @@ Control: keep each Shell row compact and use indexed point lookup by ID so runti
 - **Exit criteria:** a proxied call appears in tool history with upstream attribution and no arguments.
 - **Priority:** medium; proxied tools carry full host authority and are currently invisible to the evidence trail.
 
-## Interactive Terminal Output Delivery Is Heuristic and Consumptive
-
-- **Root cause:** a program's prompt is indistinguishable from other text, so readiness is inferred from the transcript tail plus a quiet interval; delivered output advances a cursor and is not re-readable.
-- **Primary cost dimension:** correctness of agent-visible results.
-- **Current cost:** a program that pauses mid-line longer than `quiet_ms` (for example a progress line without a newline) is returned early as `ready`, its remainder arriving in the next call as `carried_over`. A response lost in transit loses that output. Lone carriage returns are dropped, so progress bars arrive as concatenated text. Non-UTF-8 output yields replacement characters.
-- **Evidence:** prototypes against bash, Python, gdb, SQLite, and Node REPLs recognized prompts with the default rule; the early-return case and long-line echo mangling under `TERM=dumb` were reproduced. Only bash and Python have regression tests; a later manual run against gdb also covered the mangled-echo fallback. An 8 MB output flood returned in about 0.9 seconds with a bounded transcript, with or without a locatable echo, so rescanning on each chunk is not a measured cost.
-- **Reachable better state:** per-program `prompt` and `quiet_ms` guidance in tool descriptions, optional carriage-return overwrite emulation, and re-reading of delivered output if lost responses prove common.
-- **Governing constraint:** a wrong readiness guess must never lose output; `carried_over` preserves that.
-- **Exit criteria:** reassess when a supported program class needs behavior the default rule and `prompt` cannot express.
-- **Priority:** low; the failure mode is recoverable by the next call.
-
 ## Terminal Termination Can Leak Job-Controlled Descendants
 
 - **Root cause:** `SIGKILL` targets the leader's process group, while a shell with job control places background jobs in their own groups.
@@ -384,16 +373,6 @@ Control: keep each Shell row compact and use indexed point lookup by ID so runti
 - **Governing constraint:** every application-owned child tree has one owner and one bounded termination policy.
 - **Exit criteria:** an escalated terminal leaves no descendant of its session.
 - **Priority:** low; it requires either a program that defeats `SIGHUP` or a shell the agent exits while jobs still run. Leaving jobs behind after `exit` matches ordinary shell behavior, and an agent can `kill` them before exiting.
-
-## Live Terminals Are Not Observable Through the API
-
-- **Root cause:** terminals are process-local state outside the call-based Observability read model.
-- **Primary cost dimension:** operability.
-- **Current cost:** an operator cannot see leaked or stuck terminals in the Web Console; only the agent (`terminal_list`) or host tools such as `ps` show them.
-- **Reachable better state:** a read-only API resource and Console panel listing terminals per Shell, composed in `ObservabilityQuery`.
-- **Governing constraint:** the API stays read-only; no mutation of terminals through it.
-- **Exit criteria:** an operator can list live terminals without MCP access.
-- **Priority:** low; idle timeout and the count limit bound the exposure.
 
 ## Runtime Dependencies Are Passed Positionally Through Several Layers
 

@@ -1,5 +1,5 @@
 import { HttpClientRole } from "../types.ts";
-import { Decision, Rejected, Scenario } from "../_meta.ts";
+import { Debt, Decision, Rejected, Scenario } from "../_meta.ts";
 import { read_activity } from "../requirements/observation.ts";
 import { see_activity } from "../requirements/product.ts";
 import { connection, console_ui, observability } from "./map.ts";
@@ -43,6 +43,7 @@ export const read_models = new Scenario({
   text: [
     "A poll or the first SSE snapshot reports bounded current workspaces, recent Shells and call summaries, not an exhaustive historical log.",
     "The open stream follows started and finished events, not durable replay.",
+    "Running status describes tool calls, not the terminal registry; retained calls may show a terminal tool result, but only MCP terminal_list enumerates the current Shell records.",
     "Read pages or call detail for retained history and payloads.",
     "The console projects the server's facts: it can update order, refresh on a deadline or invalidate history, not replace the activity policy.",
     "The server supplies active, active_until and server_time.",
@@ -63,5 +64,14 @@ export const read_models = new Scenario({
     "test/session-activity.test.ts::sessions use the composite client identity and include first-time running Shells",
     "test/activity-policy.test.ts::activity presence expires exactly at the five-minute boundary",
     "web/src/features/activity/activity-model.test.ts::keeps active order stable, promotes from earlier, and expires by server-provided deadlines",
+  ],
+});
+
+export const terminal_inventory = new Debt({
+  summary: "A read-only observer cannot tell which terminals are still running without an MCP client or separate host inspection.",
+  concerns: [observability, public_api],
+  text: [
+    "The terminal registry lives in the process outside call-based observability, so a completed tool call need not mark the end of the terminal it used.",
+    "Idle expiry and the count limit bound retained terminal records; add a read-only per-Shell list if operators regularly need to diagnose stuck terminals without MCP.",
   ],
 });

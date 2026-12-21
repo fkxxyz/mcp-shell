@@ -103,6 +103,25 @@ test("late output after a timeout is delivered by the next call as carried_over"
   await manager.closeTerminal(1, terminal.id);
 });
 
+test("output after an early ready result carries over without replaying the first result", async () => {
+  const { manager, ptys } = setup();
+  const { terminal } = await startShell(manager, ptys);
+  try {
+    const sending = manager.send(1, terminal.id, { input: "run", ...READY });
+    ptys[0].emit("run\r\nwork in progress");
+    const first = await sending;
+    assert.deepEqual(first.result, { text: "run\nwork in progress", status: "ready", carriedOver: false });
+
+    ptys[0].emit(" complete\n(gdb) ");
+    const next = await manager.send(1, terminal.id, READY);
+    assert.deepEqual(next.result, { text: " complete\n(gdb) ", status: "ready", carriedOver: true });
+    assert.equal((await manager.send(1, terminal.id, { timeout: 0 })).result.text, "");
+    assert.deepEqual(ptys[0].writes, ["run\r"]);
+  } finally {
+    await manager.closeTerminal(1, terminal.id);
+  }
+});
+
 test("invalid arguments are rejected before anything is written", async () => {
   const { manager, ptys } = setup();
   const { terminal } = await startShell(manager, ptys);
