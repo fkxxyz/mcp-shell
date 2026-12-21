@@ -1,4 +1,4 @@
-import { Scenario } from "../_meta.ts";
+import { Debt, Scenario } from "../_meta.ts";
 import { reuse_directory, see_activity } from "../requirements/product.ts";
 import { continue_program } from "../requirements/terminals.ts";
 import { connection, execution, observability, workspace } from "./map.ts";
@@ -26,6 +26,17 @@ export const reconnect_or_restart = new Scenario({
     "test/shell.test.ts::shell IDs persist and increase across store reopen",
     "test/session-activity.test.ts::only a resolved Shell is linked by a failed invocation",
     "test/terminal-manager.test.ts::shutdown stops running terminals and a fresh manager rejects their old IDs",
+  ],
+});
+
+export const shell_registry_growth = new Debt({
+  summary: "The durable Shell registry accumulates directory handles without a retirement path.",
+  concerns: [workspace, observability],
+  text: [
+    "The Shell store appends one compact row per creation, even for a known directory; activity expiry and complete-call retention do not remove these handles.",
+    "Primary-key lookup serves a known ID; read-only HTTP pages filter by directory without a directory index, so limiting the page size does not bound the number of registry rows examined.",
+    "Revisit when registry size or representative directory-page latency is measured to be material; diagnose them separately since indexing changes the listing cost, not retention.",
+    "Close the measured cost without invalidating existing handles unless the owner explicitly changes their persistence contract.",
   ],
 });
 

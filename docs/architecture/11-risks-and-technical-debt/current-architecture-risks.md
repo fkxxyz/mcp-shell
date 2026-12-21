@@ -273,12 +273,6 @@ Control: clients must reinitialize MCP sessions after reconnect. Do not infer MC
 - **Exit criteria:** an intentionally non-settling shutdown resource cannot keep a directly launched process alive indefinitely, the failure is diagnosed, normal graceful shutdown behavior remains unchanged, and systemd retains final production cgroup control.
 - **Priority:** low; supervised production already has a hard bound, so the residual cost is limited to direct/incorrectly supervised execution.
 
-## Shell History Grows Monotonically
-
-Shell IDs are never reused and there is intentionally no list or close operation, so `shells.db` grows with created Shells.
-
-Control: keep each Shell row compact and use indexed point lookup by ID so runtime cost does not scale with total history. Reassess retention only if persistent disk growth becomes material.
-
 ## Upstream Proxy Schema Pre-Validation Is Partial
 
 - **Root cause:** upstream tool schemas are converted with `fromJSONSchema`, which ignores keywords it does not model instead of rejecting them.
