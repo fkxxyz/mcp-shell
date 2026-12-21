@@ -25,7 +25,7 @@ facets:
 
 The meaningful protected asset is the process user's host authority, not merely MCP metadata. Any mechanism that admits a caller to destructive tools must therefore be evaluated similarly to remote shell access.
 
-Remote OAuth supports statically configured client registrations, but all registrations authorize the same owner-controlled full host authority. A public client's ID is not proof of application identity; PKCE protects the authorization-code flow, while owner-password approval remains the user authorization step. Client removal invalidates its persisted grants after restart. Registrations do not create separate users or per-client tool permissions.
+See `bun knowledge/main.ts show architecture.access.registrations` for client ownership, registration changes and their effect on grants.
 
 ## Remote Rule
 

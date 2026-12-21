@@ -31,7 +31,7 @@ facets:
 
 For mode selection, listener placement and tunnel ownership, query `bun knowledge/main.ts show architecture.access.profile`. For startup configuration sources, query `bun knowledge/main.ts show architecture.access.startup`.
 
-Remote OAuth clients are statically registered in `~/.mcp-shell/oauth-clients.yaml`. Each registration owns its redirect rules and token binding; the owner password and full tool authority remain shared. Public clients use PKCE without a client secret; confidential clients authenticate with their configured secret. Dynamic registration and client-specific tool permissions are outside the current boundary.
+See `bun knowledge/main.ts show architecture.access.registrations` for client ownership, registration changes and their effect on grants.
 
 ## Single-Process Composition
 

@@ -27,9 +27,40 @@ export const profile = new Decision({
   ],
 });
 
+export const registrations = new Decision({
+  summary: "The owner registers each remote client separately at startup, without creating separate users or tool permissions.",
+  because: [access],
+  options: [
+    new Rejected("Share one registration across independent clients", "Their grants could not be retired separately."),
+    new Rejected("Register clients dynamically or edit them in a management UI", "Infrequent personal-host changes do not justify a runtime enrolment protocol, privileged management session or mutable registry; clients must accept a preconfigured ID."),
+    new Rejected("Assign each registration its own user or tools", "Registration identifies the client that owns a grant; the single owner still approves the same full host authority."),
+  ],
+  text: [
+    "Before listening in remote mode, load the complete version-1 ~/.mcp-shell/oauth-clients.yaml apart from the server env file; use mode 0600.",
+    "Validate the schema, unique IDs, credential types and per-client redirects.",
+    "Use exact redirect URIs by default; select a path prefix explicitly only for a client that needs one.",
+    "Both public and confidential clients use S256 PKCE and owner approval.",
+    "A public ID identifies a registration, not an authenticated application; the public token method is none.",
+    "A confidential client uses its own secret from the file, not an exported environment value.",
+    "Discovery advertises only token authentication methods for the configured client types.",
+    "The owner password and full scope are shared; codes, access tokens and refresh tokens belong to their individual registration, including exchange and refresh.",
+    "Edits take effect only on restart; removing a registration then prunes its pending codes and persisted grants without retiring other clients.",
+    "Only when the YAML file is absent can deprecated environment settings load a single client with a warning; the fallback persists across starts, and mixed sources are rejected.",
+    "Unversioned token state needs that previous single-client ID for migration; an ambiguous owner is not guessed.",
+    "Reassess if required clients need dynamic enrolment, edits become frequent, or owners or tool authorities must differ.",
+  ],
+  tests: [
+    "test/oauth-clients.test.ts::loads public and confidential OAuth clients from a private YAML file",
+    "test/oauth-clients.test.ts::legacy environment settings load one client until migration",
+    "test/oauth-clients.test.ts::requires owner-only permissions and rejects mixed legacy/new configuration",
+    "test/oauth-service.test.ts::removing a client revokes its stored codes and tokens",
+    "test/state-store.test.ts::legacy tokens migrate to the configured single client without losing grants",
+  ],
+});
+
 export const startup = new Scenario({
   summary: "Load the owner's startup configuration before opening the selected listener.",
-  serves: [access], involves: [connection, profile],
+  serves: [access], involves: [connection, profile, registrations],
   text: [
     "Read ~/.mcp-shell/env as literal key/value pairs.",
     "On first run create editable templates and stop rather than start an unconfigured service.",
@@ -38,9 +69,7 @@ export const startup = new Scenario({
     "A relative shell environment file is relative to the configuration directory, not the launch directory.",
     "Local mode does not load remote client registrations or initialize OAuth state.",
     "Remote mode needs an HTTPS origin PUBLIC_BASE_URL, ADMIN_PASSWORD and at least one registered client.",
-    "The current registration source is the operator's owner-only oauth-clients.yaml, read at startup; restart after edits.",
     "Remote grants persist separately in state.json.",
-    "Only when the YAML file is absent does the existing loader allow a deprecated single-client environment configuration; it rejects mixed sources rather than merging them.",
     "Console and observability readers do not gain MCP execution authority.",
   ],
   tests: [
@@ -49,7 +78,5 @@ export const startup = new Scenario({
     "test/config.test.ts::loadConfig reads remote OAuth registrations from the private YAML file",
     "test/config.test.ts::parseEnvFile parses simple dotenv values without shell evaluation",
     "test/config.test.ts::resolveConfiguredPath expands home and resolves relative paths from config dir",
-    "test/oauth-clients.test.ts::legacy environment settings load one client until migration",
-    "test/oauth-clients.test.ts::requires owner-only permissions and rejects mixed legacy/new configuration",
   ],
 });
