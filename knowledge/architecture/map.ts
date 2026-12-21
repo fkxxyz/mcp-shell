@@ -104,6 +104,18 @@ export const engineering = new SourcePart({
   satisfies: [maintain],
   text: "npm run build produces both release artifacts; npm start runs the compiled Node entry point without a TypeScript or Vite watcher.",
 });
+export const production_release_switch = new Debt({
+  summary: "Production builds replace server and Web artifacts in place without a switch for the complete release.",
+  concerns: [engineering, connection, console_ui],
+  text: [
+    "The build sequence clears and writes dist/web, then replaces dist/server and copies its command wrappers, although these outputs constitute one release.",
+    "Direct start and the installed user unit point at the compiled entrypoint under the same checkout; the enabled console serves the neighboring Web output from disk.",
+    "A failed build can leave an incomplete artifact set, and rebuilding a live checkout can serve browser files from a different build than the running server.",
+    "Pay this when deployment needs recoverable updates; stage and verify the complete artifact set without introducing a separate frontend deployment.",
+    "Close when a failed or interrupted build leaves the active release intact, activation selects the complete server and Web artifact set, and the previous known-good release can be restored explicitly.",
+    "Restoring an artifact set does not restore the observability database or establish schema rollback compatibility.",
+  ],
+});
 export const local_test_config_fixtures = new Debt({
   summary: "Local integration fixtures repeat their common application configuration.",
   concerns: [engineering],

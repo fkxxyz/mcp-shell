@@ -123,6 +123,6 @@ npm run dev
 - Token state is shared through a local JSON file, not a database or distributed store. Multiple server instances are not coordinated.
 - The Web Console and backend are one repository, one release, one origin, and one production deployment unit; there is no independent frontend service or SSR layer.
 - The versioned Observability API is read-only and is a first-class interface for scripts, monitors, agents, and the Web Console. The first API or Web mutation requires an explicit security reassessment rather than inheriting the current read authority automatically.
-- User-level systemd lifecycle policy has a repository-owned install/check path, but production build artifacts are still updated in place rather than switched atomically as a release unit.
+- For the outstanding release-switch limitation, see `bun knowledge/main.ts show architecture.map.production_release_switch`.
 
 - Interactive terminals are POSIX-only. Output readiness is inferred heuristically, delivered output is not re-readable, and terminals are not visible through the Observability API. The PTY backend is a prebuilt optional native addon; without it the terminal tools are not registered.

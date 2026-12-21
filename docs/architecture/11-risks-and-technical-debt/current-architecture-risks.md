@@ -132,7 +132,7 @@ Control: store logs under owner-controlled local paths with restrictive permissi
 - **Root cause:** `ObservabilityStore` supports forward-only schema upgrades, but production binary rollback and SQLite schema rollback are not a coordinated deployment operation. An older binary may reject a newer `PRAGMA user_version` even when its own files were safely restored.
 - **Primary cost dimension:** operator recovery and release risk.
 - **Current cost:** if a release fails after a v2→v3 schema upgrade, reverting only code or compiled artifacts can leave history and durable Shell activity unreadable by the previous server version. Restoring an older database may discard newer activity, and deleting `history.db` loses independently retained Shell-presence continuity.
-- **Evidence:** client-identity work introduces two nullable columns and SQLite schema v3. A frozen historical v2 fixture verifies forward upgrade, but does not prove rollback compatibility. The existing `Production Releases Lack an Atomic Artifact Switch` debt addresses artifact coherence, not database recovery.
+- **Evidence:** client-identity work introduces two nullable columns and SQLite schema v3. A frozen historical v2 fixture verifies forward upgrade, but does not prove rollback compatibility. The artifact-switch debt (`bun knowledge/main.ts show architecture.map.production_release_switch`) is separate from database recovery.
 - **Cost mechanism:** persistent schema version advances in place while the deploy path lacks a version-aware database backup/compatibility gate and recovery instructions. Observability is best-effort, so a history-store failure can coexist with a seemingly operational MCP host-tool service.
 - **Reachable better state:** define a narrow release-time schema preflight and bounded backup/restore procedure, or an explicitly supported N−1 read-compatibility window. Ensure rollback includes preserved `shell_activity` semantics and WAL sidecars, without adding a generic migration framework.
 - **Governing constraint:** operators can recover or deliberately accept a documented history gap after a failed release without accidentally treating a code rollback as a safe database rollback.
@@ -172,20 +172,6 @@ Control: treat the reachable skill tree as operator-managed configuration and ke
 Process restart ends all MCP sessions while durable Shell state and OAuth access tokens may survive in persisted state.
 
 Control: clients must reinitialize MCP sessions after reconnect. Do not infer MCP session continuity from Shell or token continuity.
-
-## Production Releases Lack an Atomic Artifact Switch
-
-- **Root cause:** server and browser outputs form one logical release, but the current build writes `dist/web` and `dist/server` in place before the running service is restarted; there is no release-directory/staging boundary that makes the complete artifact set the unit of replacement.
-- **Primary cost dimension:** operability and release reliability.
-- **Current cost:** a failed or interrupted build can leave only part of the next release in `dist/`, and building while an existing service is live can temporarily expose browser assets that do not correspond to the running server. Recovery depends on rebuilding or manually restoring a known-good checkout/artifact set.
-- **Evidence:** the Web Console architecture now intentionally defines frontend and backend as one release/deployment unit, while the repository build still performs separate in-place Vite and TypeScript output steps.
-- **Cost mechanism:** release identity exists conceptually but not physically; mutable build destinations expose intermediate states and provide no natural rollback pointer.
-- **Reachable better state:** build and verify a complete release in a staging/versioned directory, then atomically switch the service-visible release pointer (or equivalent deployment root) before restart, retaining at least the previous known-good release for bounded rollback.
-- **Governing constraint:** production must observe either the complete previous release or the complete next release, never a partially constructed artifact set.
-- **Scope discovery:** include npm build scripts, `dist` layout, systemd `ExecStart`/working directory, command-wrapper paths, Web static-root resolution, deployment/restart procedure, and rollback guidance before selecting the mechanism.
-- **Repair direction:** design the smallest release-directory or atomic symlink/rename workflow that preserves the single-process deployment; do not introduce a separate frontend deployment system.
-- **Exit criteria:** interrupted/failed builds cannot alter the currently served release, successful deployment switches all server/Web artifacts as one unit, and rollback to the immediately previous release is explicit and bounded.
-- **Priority:** medium; failure probability is lower than day-to-day development costs, but the mismatch is now structural and affects every future production deployment.
 
 ## Host Process-Tree Lifecycle Is Split Across Tool Runtimes
 
