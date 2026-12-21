@@ -1,3 +1,4 @@
+import { HttpClientRole } from "../types.ts";
 import { Decision, Rejected, Scenario } from "../_meta.ts";
 import { read_activity } from "../requirements/observation.ts";
 import { see_activity } from "../requirements/product.ts";
@@ -29,6 +30,11 @@ export const public_api = new Decision({
     "test/observability-api.test.ts::local mode exposes headless observability API without enabling the Web Console",
     "test/observability-api.test.ts::MCP tool calls appear in v1 activity, Shell status, history, detail, and SSE",
   ],
+});
+
+export const reader = new HttpClientRole({
+  summary: "A monitor, script or browser console reads activity without a tool-execution interface.",
+  adapter: "src/api/v1/router.ts", uses: [observability, public_api],
 });
 
 export const read_models = new Scenario({

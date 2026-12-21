@@ -12,6 +12,7 @@ export const flat_dirs = new DirectoryFileLimit({ summary: "Surface pressure in 
 export const placement = new Placement({
   summary: "Keep maintained project knowledge outside the runtime.", path: "knowledge",
   rule: "Place observable needs in requirements/, source ownership and boundaries in architecture/, and repository checks and documentation routes in governance/.",
+  text: "Define each external HTTP client role beside its interface contract, with the serving request adapter and the source module that owns it.",
   because: [engineering],
 });
 export const process = new Standard({

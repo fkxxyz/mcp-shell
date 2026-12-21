@@ -1,7 +1,7 @@
 import { Criterion, Feature, Goal, Quality, QualityKind, Story, User } from "../_meta.ts";
 
 export const owner = new User({ summary: "A developer using their own machine through an MCP client." });
-export const operator = new User({ summary: "A person inspecting activity in the browser or through the read-only API." });
+export const operator = new User({ summary: "A person operating the service: setting it up for trusted clients or inspecting activity through its read-only interface." });
 export const host_work = new Goal({
   summary: "Let a trusted MCP client work in a developer's actual checkout and let its owner see that work.",
   text: "One process serves one host; a Shell names a working directory, not a separate account or a filesystem sandbox.",

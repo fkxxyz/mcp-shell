@@ -64,6 +64,7 @@ export const engineering = new SourcePart({
 export const service = new Node({
   summary: "One Node process on the owner's host serves MCP, its read API and the optional same-origin console assets.",
   runs: [connection, workspace, execution, upstream, observability],
+  text: "The host operating system supplies files and runs commands and optional language servers outside the service process.",
 });
 export const browser = new Node({ summary: "The user's browser renders the console from the same release.", runs: [console_ui] });
 export const migration = new Debt({

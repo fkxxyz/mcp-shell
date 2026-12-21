@@ -1,3 +1,4 @@
+import { HttpClientRole } from "../types.ts";
 import { Decision, Rejected, Scenario } from "../_meta.ts";
 import { access } from "../requirements/product.ts";
 import { connection } from "./map.ts";
@@ -25,6 +26,11 @@ export const profile = new Decision({
     "test/local-mode.test.ts::remote mode keeps all-interface binding and bearer-protected /mcp",
     "test/config.test.ts::OAuth resource aliases are exact HTTPS identifiers and are deduplicated",
   ],
+});
+
+export const tool_client = new HttpClientRole({
+  summary: "An external MCP client discovers registered tools and calls them on behalf of the trusted developer.",
+  adapter: "src/mcp/routes.ts", uses: [connection, profile],
 });
 
 export const registrations = new Decision({
