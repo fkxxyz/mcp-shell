@@ -20,7 +20,7 @@
     "check:web-boundaries": "node scripts/check-web-boundaries.mjs",
     "service:install": "node scripts/systemd-user-service.mjs install",
     "service:check": "node scripts/systemd-user-service.mjs check",
-    "verify": "npm run typecheck && npm test && npm run check:web-boundaries && npm run build && bun archdoc.ts check && git diff --check"
+    "verify": "npm run typecheck && npm test && npm run check:web-boundaries && npm run build && bun archdoc.ts check && bun knowledge/main.ts check && git diff --check"
   },
   "keywords": [],
   "author": "",

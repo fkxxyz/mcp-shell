@@ -325,6 +325,8 @@ The wrapper consumes this flag and runs the underlying command without the searc
 
 ## Development
 
+Start with the checked project map: `bun knowledge/main.ts`. Use `requirements` for user-facing behavior, `where <path>` for code ownership, and `guide documents` for the remaining detailed records.
+
 Start the TypeScript server watcher and Vite together:
 
 ```bash
