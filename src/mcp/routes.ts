@@ -1,21 +1,27 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { withToolLogContext } from "../observability/tool-call-recorder.js";
 import { resolveClientIdentity } from "./client-identity.js";
 import { McpSessionManager } from "./session-manager.js";
+
+/** 404 tells an MCP client that its session is gone and it has to initialize again. */
+function rejectSession(res: Response, sessionId: string | undefined): void {
+  res.status(sessionId ? 404 : 400).json({
+    jsonrpc: "2.0",
+    error: sessionId
+      ? { code: -32001, message: "Session not found" }
+      : { code: -32000, message: "Bad Request: missing MCP session" },
+    id: null,
+  });
+}
 
 export function createMcpRouter(sessions: McpSessionManager): Router {
   const router = Router();
 
   router.post("/", async (req, res) => {
     try {
-      const transport = await sessions.resolveForPost(req.header("mcp-session-id"), req.body);
-      if (!transport) {
-        return res.status(400).json({
-          jsonrpc: "2.0",
-          error: { code: -32000, message: "Bad Request: invalid or missing MCP session" },
-          id: null,
-        });
-      }
+      const sessionId = req.header("mcp-session-id");
+      const transport = await sessions.resolveForPost(sessionId, req.body, res);
+      if (!transport) return rejectSession(res, sessionId);
 
       await withToolLogContext({
         session: req.header("mcp-session-id"),
@@ -35,10 +41,8 @@ export function createMcpRouter(sessions: McpSessionManager): Router {
   });
 
   router.get("/", async (req, res) => {
-    const transport = sessions.get(req.header("mcp-session-id"));
-    if (!transport) {
-      return res.status(400).type("text").send("Invalid or missing MCP session");
-    }
+    const transport = sessions.get(req.header("mcp-session-id"), res);
+    if (!transport) return rejectSession(res, req.header("mcp-session-id"));
     await withToolLogContext({
       session: req.header("mcp-session-id"),
       actor: res.locals.toolLogActor,
@@ -46,10 +50,8 @@ export function createMcpRouter(sessions: McpSessionManager): Router {
   });
 
   router.delete("/", async (req, res) => {
-    const transport = sessions.get(req.header("mcp-session-id"));
-    if (!transport) {
-      return res.status(400).type("text").send("Invalid or missing MCP session");
-    }
+    const transport = sessions.get(req.header("mcp-session-id"), res);
+    if (!transport) return rejectSession(res, req.header("mcp-session-id"));
     await withToolLogContext({
       session: req.header("mcp-session-id"),
       actor: res.locals.toolLogActor,

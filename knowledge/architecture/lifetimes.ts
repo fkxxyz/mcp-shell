@@ -1,15 +1,38 @@
-import { Debt, Scenario } from "../_meta.ts";
-import { reuse_directory, see_activity } from "../requirements/product.ts";
+import { Debt, Decision, Rejected, Scenario } from "../_meta.ts";
+import { access, reuse_directory, see_activity } from "../requirements/product.ts";
 import { continue_program } from "../requirements/terminals.ts";
 import { connection, execution, observability, workspace } from "./map.ts";
 
+export const session_reclamation = new Decision({
+  summary: "Drop an MCP session idle for 30 minutes when another one opens, releasing its reference without closing its transport.",
+  because: [access],
+  options: [
+    new Rejected("Keep every session until DELETE or shutdown", "Clients that never send DELETE then grow the service's memory without bound."),
+    new Rejected("Close the expired transport", "Closing aborts handlers still running for a client that only disconnected, which can kill a long host command."),
+    new Rejected("Cap the session count and evict the least recently used", "A client opening one session per call would push out sessions that other clients still use."),
+    new Rejected("Serve MCP statelessly", "Later calls would lose the client name given at initialization, and the standalone server stream would go away."),
+    new Rejected("Sweep on a timer", "Sessions accumulate only when one is opened, so that is the only moment reclaiming is needed."),
+  ],
+  text: [
+    "Measured 2026-12-23: 5,042 live sessions at about 252 KB of heap each held 1.29 GB after ChatGPT's openai-mcp opened one per tool call for 27 hours.",
+    "A session is in use while any of its HTTP responses is open, including the standalone GET stream.",
+    "A request naming no session gets 400; one naming an unknown or dropped session gets 404, on which an MCP client initializes again.",
+    "A client that holds no stream, stays quiet past the limit and ignores 404 has to be reconnected by its user.",
+    "Reconsider if a session gains state that must survive a quiet period.",
+  ],
+  tests: [
+    "test/mcp-session.test.ts::an idle session is dropped when another opens while a streaming one stays",
+    "test/mcp-session.test.ts::dropping a session leaves a command running after its client disconnected",
+  ],
+});
+
 export const reconnect_or_restart = new Scenario({
   summary: "Recover the right handle: a transport session, a Shell directory and a running terminal have different lifetimes.",
-  involves: [connection, workspace, execution], serves: [reuse_directory, continue_program],
+  involves: [connection, workspace, execution, session_reclamation], serves: [reuse_directory, continue_program],
   text: [
     "Only an initialize POST without a session ID can open a Streamable HTTP session; ordinary calls name the existing session with mcp-session-id.",
-    "An ordinary POST without a valid transport session is rejected instead of opening one.",
-    "Ending the transport removes its session, not the Shell or terminal.",
+    "An ordinary POST without a live transport session is rejected instead of opening one.",
+    "Ending or dropping a transport session leaves its Shells and terminals.",
     "After server restart initialize again; transport IDs are not persisted.",
     "Client logical-session hints group activity records; they do not identify the transport or own its Shells.",
     "A Shell is a durable directory handle, not a process: SQLite allocates increasing IDs without reusing committed IDs in that store.",

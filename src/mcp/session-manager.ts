@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { ServerResponse } from "node:http";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
@@ -14,11 +15,17 @@ import type { LSPServerManager } from "../tools/lsp.js";
 import type { UpstreamSet } from "../upstream/proxy.js";
 import { createMcpServer } from "./server.js";
 
+const SESSION_IDLE_MS = 30 * 60_000;
+
+type Session = {
+  transport: StreamableHTTPServerTransport;
+  server: McpServer;
+  openResponses: number;
+  idleSince: number;
+};
+
 export class McpSessionManager {
-  private readonly sessions = new Map<string, {
-    transport: StreamableHTTPServerTransport;
-    server: McpServer;
-  }>();
+  private readonly sessions = new Map<string, Session>();
   private closing = false;
   private closePromise: Promise<void> | undefined;
 
@@ -35,8 +42,19 @@ export class McpSessionManager {
     private readonly upstreams: UpstreamSet,
   ) {}
 
-  get(sessionId: string | undefined): StreamableHTTPServerTransport | undefined {
-    return sessionId ? this.sessions.get(sessionId)?.transport : undefined;
+  /** Looks up a live session for one request; the session is in use until that response closes. */
+  get(sessionId: string | undefined, response: ServerResponse): StreamableHTTPServerTransport | undefined {
+    const session = sessionId ? this.sessions.get(sessionId) : undefined;
+    if (!session) return undefined;
+    session.idleSince = Date.now();
+    if (!response.closed) {
+      session.openResponses += 1;
+      response.once("close", () => {
+        session.openResponses -= 1;
+        session.idleSince = Date.now();
+      });
+    }
+    return session.transport;
   }
 
   getClientName(sessionId: string | undefined): string | undefined {
@@ -46,12 +64,14 @@ export class McpSessionManager {
   async resolveForPost(
     sessionId: string | undefined,
     body: unknown,
+    response: ServerResponse,
   ): Promise<StreamableHTTPServerTransport | undefined> {
-    const existing = this.get(sessionId);
+    const existing = this.get(sessionId, response);
     if (existing) return existing;
     if (this.closing) return undefined;
     if (sessionId || !isInitializeRequest(body)) return undefined;
 
+    this.dropIdle();
     let transport: StreamableHTTPServerTransport;
     const server = createMcpServer(
       this.invocations,
@@ -72,7 +92,7 @@ export class McpSessionManager {
           await transport.close();
           return;
         }
-        this.sessions.set(id, { transport, server });
+        this.sessions.set(id, { transport, server, openResponses: 0, idleSince: Date.now() });
       },
     });
 
@@ -102,6 +122,14 @@ export class McpSessionManager {
     this.stopAccepting();
     this.closePromise ??= this.closeTransports();
     return this.closePromise;
+  }
+
+  // No close() here: it aborts handlers still running for a client that only disconnected.
+  private dropIdle(): void {
+    const cutoff = Date.now() - SESSION_IDLE_MS;
+    for (const [id, session] of this.sessions) {
+      if (session.openResponses === 0 && session.idleSince <= cutoff) this.sessions.delete(id);
+    }
   }
 
   private async closeTransports(): Promise<void> {
